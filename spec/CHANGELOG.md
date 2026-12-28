@@ -4,6 +4,26 @@ This file tracks the PDND metadata extraction specification and its conformance 
 versioned independently of any implementation: the `Pdnd.Metadata` packages have their own
 version and their own changelog.
 
+## [1.3.0]
+
+### Added
+
+- **Claims of asynchronous exchanges.** `pdnd.voucher.interactionId`, `scope`, and
+  `urlCallback`, carried by the vouchers of e-services that use the asynchronous exchange with
+  callback, available on PDND since June 2026.
+- Two vectors, taking the corpus from 32 to 34:
+  - `voucher-010`, a voucher that starts an exchange and carries the callback URL
+  - `voucher-011`, a voucher for a later phase of the same exchange, without it
+- An implementor note on personal data in paths and query strings, and the `CapturePath` and
+  `CaptureQueryString` options that leave them out. The defaults do not change what is produced.
+
+### Changed
+
+- **Four vectors now test what they describe.** `adversarial-001` to `adversarial-004` carried
+  tokens that were unreadable for other reasons too, so an implementation could accept four
+  segments, standard Base64 characters, invalid UTF-8, or a payload that is not JSON and still
+  pass. Each token is now well formed except for the defect it names. The rules are unchanged.
+
 ## [1.2.0]
 
 ### Added

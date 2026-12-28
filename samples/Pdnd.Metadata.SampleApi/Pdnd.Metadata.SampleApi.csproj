@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Pdnd.Metadata.AspNetCore\Pdnd.Metadata.AspNetCore.csproj" />
+    <ProjectReference Include="..\..\src\Pdnd.Metadata.Diagnostics\Pdnd.Metadata.Diagnostics.csproj" />
   </ItemGroup>
 
 </Project>

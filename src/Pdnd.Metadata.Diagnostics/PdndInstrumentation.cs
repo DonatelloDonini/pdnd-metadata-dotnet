@@ -1,5 +1,5 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Pdnd.Metadata.Extraction;
@@ -64,6 +64,8 @@ public static class PdndInstrumentation
         PdndMetadataKeys.PdndVoucherOrganizationId,
         PdndMetadataKeys.PdndVoucherEserviceId,
         PdndMetadataKeys.PdndVoucherDescriptorId,
+        PdndMetadataKeys.PdndVoucherInteractionId,
+        PdndMetadataKeys.PdndVoucherScope,
         PdndMetadataKeys.PdndVoucherJti,
         PdndMetadataKeys.PdndTrackingJti,
         PdndMetadataKeys.PdndSignatureKid,

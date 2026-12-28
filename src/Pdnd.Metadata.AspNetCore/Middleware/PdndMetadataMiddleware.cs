@@ -1,5 +1,5 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -18,11 +18,7 @@ namespace Pdnd.Metadata.AspNetCore.Middleware;
 public sealed class PdndMetadataMiddleware
 {
     private readonly RequestDelegate _next;
-    private readonly ILogger<PdndMetadataMiddleware>? _logger;
-
-    // A failure that recurs on every request must not flood the log: the first occurrence is a
-    // warning with the exception, the following ones are debug entries without it.
-    private int _failures;
+    private readonly ThrottledWarning _extractionFailed;
 
     /// <summary>
     /// Initializes a new instance of <see cref="PdndMetadataMiddleware"/>.
@@ -32,7 +28,8 @@ public sealed class PdndMetadataMiddleware
     public PdndMetadataMiddleware(RequestDelegate next, ILogger<PdndMetadataMiddleware>? logger = null)
     {
         _next = next;
-        _logger = logger;
+        _extractionFailed = new ThrottledWarning(logger,
+            "Failed to extract PDND metadata from request. Continuing with empty metadata.");
     }
 
     /// <summary>
@@ -62,29 +59,17 @@ public sealed class PdndMetadataMiddleware
         }
         catch (Exception ex)
         {
-            LogFailure(ex);
-            context.Items.TryAdd(PdndMetadataAspNetCoreConstants.HttpContextItemKey, new PdndCallerMetadata());
+            _extractionFailed.Report(ex);
+            StoreEmptySnapshot(context);
         }
 
         // Outside the try: exceptions from the rest of the pipeline are not ours to swallow.
         await _next(context);
     }
 
-    private void LogFailure(Exception ex)
-    {
-        if (_logger is null)
-            return;
-
-        try
-        {
-            if (Interlocked.Increment(ref _failures) == 1)
-                _logger.LogWarning(ex, "Failed to extract PDND metadata from request. Continuing with empty metadata.");
-            else
-                _logger.LogDebug("Failed to extract PDND metadata from request ({Message}). Continuing with empty metadata.", ex.Message);
-        }
-        catch
-        {
-            // A failing logger must not turn a fail-soft path into a failed request.
-        }
-    }
+    /// <summary>
+    /// Leaves an empty snapshot for the rest of the pipeline, unless the request already has one.
+    /// </summary>
+    internal static void StoreEmptySnapshot(HttpContext context)
+        => context.Items.TryAdd(PdndMetadataAspNetCoreConstants.HttpContextItemKey, new PdndCallerMetadata());
 }

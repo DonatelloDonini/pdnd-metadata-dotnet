@@ -1,5 +1,5 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 namespace Pdnd.Metadata.Extraction;
 
 /// <summary>
@@ -122,6 +122,24 @@ public static class PdndMetadataKeys
 
     /// <summary>Voucher descriptorId claim: identifier of the e-service version (descriptor).</summary>
     public const string PdndVoucherDescriptorId = "pdnd.voucher.descriptorId";
+
+    /// <summary>
+    /// Voucher interactionId claim: correlates every call of one asynchronous exchange. Present
+    /// only on vouchers for asynchronous e-services.
+    /// </summary>
+    public const string PdndVoucherInteractionId = "pdnd.voucher.interactionId";
+
+    /// <summary>
+    /// Voucher scope claim: phase of the asynchronous exchange, one of <c>start_interaction</c>,
+    /// <c>callback_invocation</c>, <c>get_resource</c>, <c>confirmation</c>.
+    /// </summary>
+    public const string PdndVoucherScope = "pdnd.voucher.scope";
+
+    /// <summary>
+    /// Voucher urlCallback claim (if present): where the fruitore exposes its callback API. Like
+    /// every claim it is unverified: never call it before the voucher has been validated.
+    /// </summary>
+    public const string PdndVoucherUrlCallback = "pdnd.voucher.urlCallback";
 
     /// <summary>
     /// Voucher cnf.jkt claim: JWK SHA-256 thumbprint of the key bound to a DPoP voucher

@@ -1,10 +1,12 @@
 name: CI
 
 on:
+  # main is the release branch, develop the integration branch: both are gated, on push and
+  # on pull requests targeting them.
   push:
-    branches: [ main ]
+    branches: [ main, develop ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, develop ]
 
 permissions:
   contents: read
@@ -44,7 +46,10 @@ jobs:
             10.0.x
 
       - name: Restore
-        run: dotnet restore Pdnd.Metadata.slnx
+        run: dotnet restore Pdnd.Metadata.slnx --locked-mode
+
+      - name: Check formatting
+        run: dotnet format Pdnd.Metadata.slnx --no-restore --verify-no-changes
 
       - name: Build
         run: dotnet build Pdnd.Metadata.slnx --configuration Release --no-restore
@@ -54,6 +59,21 @@ jobs:
       # collector contributes its own option, so coverage needs a dedicated extension package.
       - name: Test
         run: dotnet test --solution Pdnd.Metadata.slnx --configuration Release --no-build
+
+  # publiccode.yml describes the project to the Developers Italia catalogue. This is the official
+  # validator, so that a mistake is caught here rather than by the catalogue.
+  validate-publiccode:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Without network checks: an unreachable site must not fail an unrelated change.
+      - name: Validate publiccode.yml
+        uses: italia/publiccode-parser-action@f370d239aa3ec57b819909b467ff77679b6dc721 # v1.7.0
+        with:
+          publiccode: publiccode.yml
+          no-network: "true"
 
   validate-spec:
     runs-on: ubuntu-latest

@@ -1,6 +1,6 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
-using FluentAssertions;
+// This code is licensed under MIT license (see LICENSE for details)
+using AwesomeAssertions;
 using Pdnd.Metadata.Extraction;
 using Pdnd.Metadata.Models;
 using Pdnd.Metadata.Options;
@@ -146,4 +146,20 @@ public sealed class PdndMetadataOptionsDefaultsTests
     [Fact]
     public void IsPathExcluded_WithNoExclusions_ReturnsFalse()
         => new PdndMetadataOptions().IsPathExcluded("/health").Should().BeFalse();
+
+    [Fact]
+    public void HeaderLists_ContainExactlyTheDocumentedNames()
+    {
+        var options = new PdndMetadataOptions();
+
+        options.HeaderDenyList.Should().BeEquivalentTo(
+            "Authorization", "Proxy-Authorization", "Authentication", "Cookie", "Set-Cookie", "X-Api-Key",
+            "Api-Key", "X-Auth-Token", "X-Access-Token", "X-Csrf-Token");
+
+        options.HeaderAllowList.Should().BeEquivalentTo(
+            "User-Agent", "X-Request-Id", "X-Correlation-Id", "Traceparent", "Tracestate", "Baggage",
+            "Forwarded", "X-Forwarded-For", "X-Forwarded-Proto", "X-Forwarded-Host",
+            "Agid-JWT-Tracking-Evidence", "AgID-JWT-TrackingEvidence", "Agid-JWT-Signature",
+            "Digest", "Content-Digest", "DPoP");
+    }
 }

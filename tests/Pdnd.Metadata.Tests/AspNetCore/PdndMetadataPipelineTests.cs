@@ -1,7 +1,7 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System.Reflection;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,24 +27,6 @@ namespace Pdnd.Metadata.Tests.AspNetCore;
 /// </summary>
 public sealed class PdndMetadataPipelineTests
 {
-    private sealed class ThrowingExtractor : IPdndMetadataExtractor
-    {
-        public PdndCallerMetadata Extract(PdndRequestContext context, PdndMetadataOptions options)
-            => throw new InvalidOperationException("boom");
-    }
-
-    private sealed class RecordingLogger<T> : ILogger<T>
-    {
-        public List<(LogLevel Level, Exception? Exception)> Entries { get; } = new();
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) => Entries.Add((logLevel, exception));
-    }
-
     private static object? Snapshot(HttpContext context)
         => context.Items.TryGetValue(PdndMetadataAspNetCoreConstants.HttpContextItemKey, out var value) ? value : null;
 

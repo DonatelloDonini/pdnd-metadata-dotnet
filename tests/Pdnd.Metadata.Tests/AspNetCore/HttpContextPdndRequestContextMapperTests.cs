@@ -1,13 +1,14 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System.Net;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Connections.Features;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Primitives;
 using Pdnd.Metadata.AspNetCore.Mapping;
 using Pdnd.Metadata.Extraction;
 
@@ -218,5 +219,38 @@ public class HttpContextPdndRequestContextMapperTests
 
         public int KeyExchangeStrength => 0;
 #pragma warning restore SYSLIB0058
+    }
+
+    [Fact]
+    public void Map_KeepsEveryHeaderValue_ExceptNulls()
+    {
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers["X-Single"] = "a";
+        httpContext.Request.Headers["X-Many"] = new StringValues(["a", null, "b"]);
+        httpContext.Request.Headers["X-Nulls"] = new StringValues([null, null]);
+
+        var headers = HttpContextPdndRequestContextMapper.Map(httpContext).Headers.ToDictionary(h => h.Name, h => h.Values);
+
+        headers["X-Single"].Should().Equal("a");
+        headers["X-Many"].Should().Equal("a", "b");
+        headers["X-Nulls"].Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Map_LeavesNoNullEntries_WhenTheHeaderCountIsOverstated()
+    {
+        var headers = new OvercountingHeaders();
+        headers["X-Custom"] = "a";
+
+        var httpContext = new DefaultHttpContext();
+        httpContext.Features.Set<IHttpRequestFeature>(new HttpRequestFeature { Headers = headers });
+
+        HttpContextPdndRequestContextMapper.Map(httpContext).Headers.Should().ContainSingle()
+            .Which.Name.Should().Be("X-Custom");
+    }
+
+    private sealed class OvercountingHeaders : HeaderDictionary, ICollection<KeyValuePair<string, StringValues>>
+    {
+        int ICollection<KeyValuePair<string, StringValues>>.Count => base.Count + 1;
     }
 }

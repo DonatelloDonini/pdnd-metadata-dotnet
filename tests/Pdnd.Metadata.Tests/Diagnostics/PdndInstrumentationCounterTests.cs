@@ -1,8 +1,8 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -226,5 +226,38 @@ public sealed class PdndInstrumentationCounterTests
         await pipeline(context);
 
         ForPurpose(capture, purpose).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Record_PrefersTheCamelCaseClientId_WhenBothArePresent()
+    {
+        using var capture = new CounterCapture();
+        var purpose = "purpose-" + Guid.NewGuid();
+        var metadata = Voucher("org", purpose, "underscore");
+        metadata.Add(PdndMetadataKeys.PdndVoucherClientId, "camel-case", PdndMetadataSource.Claims);
+
+        PdndInstrumentation.Record(metadata, new PdndDiagnosticsOptions());
+
+        ForPurpose(capture, purpose).Should().ContainSingle()
+            .Which[PdndMetadataKeys.PdndVoucherClientId].Should().Be("camel-case");
+    }
+
+    [Fact]
+    public void TheCounter_IsPublishedUnderItsDocumentedNameAndUnit()
+    {
+        Instrument? counter = null;
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, _) =>
+        {
+            if (instrument.Meter.Name == "Pdnd.Metadata")
+                counter = instrument;
+        };
+        listener.Start();
+
+        PdndInstrumentation.Record(new PdndCallerMetadata(), new PdndDiagnosticsOptions());
+
+        counter.Should().NotBeNull();
+        counter!.Name.Should().Be("pdnd.requests");
+        counter.Unit.Should().Be("{request}");
     }
 }

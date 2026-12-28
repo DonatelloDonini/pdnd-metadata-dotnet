@@ -1,5 +1,6 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
+using System.Security.Claims;
 using Pdnd.Metadata.Extraction.Jwt;
 using Pdnd.Metadata.Extraction.Pdnd;
 using Pdnd.Metadata.Models;
@@ -14,6 +15,18 @@ namespace Pdnd.Metadata.Extraction;
 /// </summary>
 public sealed class DefaultPdndMetadataExtractor : IPdndMetadataExtractor
 {
+    private const string SecurityPrefix = "security.";
+    private const string ClaimPrefix = "claim.";
+
+    private static readonly (string Hint, string Key)[] TracingKeys =
+    [
+        ("traceparent", PdndMetadataKeys.TraceParent),
+        ("tracestate", PdndMetadataKeys.TraceState),
+        ("baggage", PdndMetadataKeys.TraceBaggage),
+        ("x-correlation-id", PdndMetadataKeys.CorrelationId),
+        ("x-request-id", PdndMetadataKeys.RequestId)
+    ];
+
     /// <inheritdoc />
     public PdndCallerMetadata Extract(PdndRequestContext context, PdndMetadataOptions options)
     {
@@ -21,28 +34,45 @@ public sealed class DefaultPdndMetadataExtractor : IPdndMetadataExtractor
         ArgumentNullException.ThrowIfNull(options);
 
         var md = new PdndCallerMetadata();
+        var headers = BuildHeaderLookup(context.Headers);
 
-        // Built once: the PDND extraction path looks up at least nine well-known headers,
-        // and a linear scan per lookup is paid on every request.
-        var headerLookup = BuildHeaderLookup(context);
+        AddRequestLine(md, context, options);
+        AddConnection(md, context);
+        AddSecurityHints(md, context.SecurityHints, options);
 
-        // Basic HTTP info
+        if (options.PromoteTracingHeaders)
+            AddTracing(md, context.TracingHints, options);
+
+        AddPdnd(md, headers, options);
+        AddRawHeaders(md, context.Headers, options);
+
+        if (options.NormalizeForwardedHeaders)
+            AddForwardedChain(md, headers, options);
+
+        AddClaims(md, context.Claims, options);
+
+        return md;
+    }
+
+    private static void AddRequestLine(PdndCallerMetadata md, PdndRequestContext context, PdndMetadataOptions options)
+    {
         if (!string.IsNullOrWhiteSpace(context.Method))
             md.Add(PdndMetadataKeys.HttpMethod, context.Method, PdndMetadataSource.Derived);
 
         if (!string.IsNullOrWhiteSpace(context.Scheme))
-            md.Add(PdndMetadataKeys.HttpScheme, context.Scheme!, PdndMetadataSource.Connection);
+            md.Add(PdndMetadataKeys.HttpScheme, context.Scheme, PdndMetadataSource.Connection);
 
-        if (!string.IsNullOrWhiteSpace(context.Host))
-            md.Add(PdndMetadataKeys.HttpHost, Truncate(context.Host!, options.MaxValueLength), PdndMetadataSource.Connection);
+        AddBounded(md, PdndMetadataKeys.HttpHost, context.Host, PdndMetadataSource.Connection, options);
 
-        if (!string.IsNullOrWhiteSpace(context.Path))
-            md.Add(PdndMetadataKeys.HttpPath, Truncate(context.Path!, options.MaxValueLength), PdndMetadataSource.Derived);
+        if (options.CapturePath)
+            AddBounded(md, PdndMetadataKeys.HttpPath, context.Path, PdndMetadataSource.Derived, options);
 
-        if (!string.IsNullOrWhiteSpace(context.QueryString))
-            md.Add(PdndMetadataKeys.HttpQuery, Truncate(context.QueryString!, options.MaxValueLength), PdndMetadataSource.Derived);
+        if (options.CaptureQueryString)
+            AddBounded(md, PdndMetadataKeys.HttpQuery, context.QueryString, PdndMetadataSource.Derived, options);
+    }
 
-        // Connection info
+    private static void AddConnection(PdndCallerMetadata md, PdndRequestContext context)
+    {
         if (context.RemoteIpAddress is not null)
             md.Add(PdndMetadataKeys.NetRemoteIp, context.RemoteIpAddress.ToString(), PdndMetadataSource.Connection);
 
@@ -54,158 +84,138 @@ public sealed class DefaultPdndMetadataExtractor : IPdndMetadataExtractor
 
         if (context.LocalPort is not null)
             md.Add(PdndMetadataKeys.NetLocalPort, context.LocalPort.Value.ToString(), PdndMetadataSource.Connection);
-
-        // Security hints (best-effort)
-        foreach (var kv in context.SecurityHints)
-        {
-            if (string.IsNullOrWhiteSpace(kv.Key) || string.IsNullOrWhiteSpace(kv.Value))
-                continue;
-
-            md.Add($"security.{kv.Key}", Truncate(kv.Value, options.MaxValueLength), PdndMetadataSource.Tls);
-        }
-
-        // Tracing hints (promoted)
-        if (options.PromoteTracingHeaders)
-        {
-            PromoteTracing(md, context, options);
-            PromoteCorrelation(md, context, options);
-        }
-
-        // PDND extraction (best-effort, no validation, fail-soft)
-        ExtractPdnd(md, headerLookup, options);
-
-        // Headers (raw)
-        CaptureHeaders(md, context, options);
-
-        // Forwarded headers normalization
-        if (options.NormalizeForwardedHeaders)
-        {
-            NormalizeForwardedFor(md, headerLookup, options);
-        }
-
-        // Claims (informative; may be empty)
-        foreach (var claim in context.Claims)
-        {
-            if (string.IsNullOrWhiteSpace(claim.Type) || string.IsNullOrWhiteSpace(claim.Value))
-                continue;
-
-            md.Add($"claim.{claim.Type}", Truncate(claim.Value, options.MaxValueLength), PdndMetadataSource.Claims);
-        }
-
-        return md;
     }
 
-    private static void ExtractPdnd(PdndCallerMetadata md, IReadOnlyDictionary<string, IReadOnlyList<string>> headers, PdndMetadataOptions options)
+    private static void AddSecurityHints(
+        PdndCallerMetadata md, IReadOnlyDictionary<string, string> hints, PdndMetadataOptions options)
     {
-        // One scratch snapshot for every token of the request, created on first use and
-        // cleared between tokens.
+        foreach (var (name, value) in hints)
+        {
+            if (!string.IsNullOrWhiteSpace(name))
+                AddBounded(md, SecurityPrefix + name, value, PdndMetadataSource.Tls, options);
+        }
+    }
+
+    private static void AddTracing(
+        PdndCallerMetadata md, IReadOnlyDictionary<string, string> hints, PdndMetadataOptions options)
+    {
+        foreach (var (hint, key) in TracingKeys)
+        {
+            if (hints.TryGetValue(hint, out var value))
+                AddBounded(md, key, value, PdndMetadataSource.Tracing, options);
+        }
+    }
+
+    private static void AddClaims(PdndCallerMetadata md, IReadOnlyList<Claim> claims, PdndMetadataOptions options)
+    {
+        foreach (var claim in claims)
+        {
+            if (!string.IsNullOrWhiteSpace(claim.Type))
+                AddBounded(md, ClaimPrefix + claim.Type, claim.Value, PdndMetadataSource.Claims, options);
+        }
+    }
+
+    private static void AddForwardedChain(
+        PdndCallerMetadata md, IReadOnlyDictionary<string, IReadOnlyList<string>> headers, PdndMetadataOptions options)
+    {
+        var chain = ForwardedChainParser.Parse(
+            GetAllValues(headers, "Forwarded"), GetAllValues(headers, "X-Forwarded-For"));
+
+        AddBounded(md, PdndMetadataKeys.NetForwardedFor, string.Join(", ", chain), PdndMetadataSource.Derived, options);
+    }
+
+    private static void AddPdnd(
+        PdndCallerMetadata md, IReadOnlyDictionary<string, IReadOnlyList<string>> headers, PdndMetadataOptions options)
+    {
+        // Shared by every token of the request, created on first use.
         PdndCallerMetadata? scratch = null;
 
-        // 1) Voucher in Authorization: Bearer <JWT> or DPoP <JWT> (DPoP-bound voucher)
-        if (options.ParsePdndVoucherFromAuthorizationBearer)
+        if (options.ParsePdndVoucherFromAuthorizationBearer &&
+            PdndAuthorization.TryGetVoucherToken(GetFirstValue(headers, PdndHeaderNames.Authorization), out var voucher))
         {
-            var auth = GetHeaderFirst(headers, PdndHeaderNames.Authorization);
-            if (PdndAuthorization.TryGetVoucherToken(auth, out var bearerToken) &&
-                IsTokenLengthAllowed(bearerToken, options) &&
-                JwtDecoder.TryDecode(bearerToken!, out var jwt))
-            {
-                ExtractTruncated(md, ref scratch, options, scratch => PdndVoucherClaimsExtractor.Extract(scratch, jwt!)); // fail-soft internally
-            }
+            AddToken(md, voucher, PdndVoucherClaimsExtractor.Extract, options, ref scratch);
         }
 
-        // 2) Tracking evidence header (JWS/JWT)
         if (options.ParsePdndTrackingEvidence)
-        {
-            // The AgID/PDND name first; the hyphenated spelling only when that is absent or
-            // blank. A plain ?? would let an empty hyphenated header hide a valid official one.
-            var te = GetHeaderFirst(headers, PdndHeaderNames.AgidJwtTrackingEvidenceAlt);
-            if (string.IsNullOrWhiteSpace(te))
-                te = GetHeaderFirst(headers, PdndHeaderNames.AgidJwtTrackingEvidence);
+            AddToken(md, GetTrackingEvidence(headers), PdndTrackingEvidenceExtractor.Extract, options, ref scratch);
 
-            if (!string.IsNullOrWhiteSpace(te) &&
-                IsTokenLengthAllowed(te, options) &&
-                JwtDecoder.TryDecode(te!, out var jws))
-            {
-                ExtractTruncated(md, ref scratch, options, scratch => PdndTrackingEvidenceExtractor.Extract(scratch, jws!)); // fail-soft internally
-            }
-        }
-
-        // 3) DPoP header (JWS/JWT-like proof)
         if (options.ParseDpopHeader)
+            AddToken(md, GetFirstValue(headers, PdndHeaderNames.DPoP), PdndDpopExtractor.Extract, options, ref scratch);
+
+        if (options.ParseDigestHeader &&
+            DigestParser.TryParseDigestHeader(GetFirstValue(headers, PdndHeaderNames.Digest), out var algorithm, out var value))
         {
-            var dpop = GetHeaderFirst(headers, PdndHeaderNames.DPoP);
-            if (!string.IsNullOrWhiteSpace(dpop) &&
-                IsTokenLengthAllowed(dpop, options) &&
-                JwtDecoder.TryDecode(dpop!, out var proof))
-            {
-                ExtractTruncated(md, ref scratch, options, scratch => PdndDpopExtractor.Extract(scratch, proof!)); // fail-soft internally
-            }
+            AddBounded(md, PdndMetadataKeys.PdndDigestAlg, algorithm, PdndMetadataSource.Header, options);
+            AddBounded(md, PdndMetadataKeys.PdndDigestValue, value, PdndMetadataSource.Header, options);
         }
 
-        // 4) Digest header (best-effort)
-        if (options.ParseDigestHeader)
+        if (options.ParseContentDigestHeader &&
+            DigestParser.TryParseContentDigestHeader(GetFirstValue(headers, PdndHeaderNames.ContentDigest), out algorithm, out value))
         {
-            var digest = GetHeaderFirst(headers, PdndHeaderNames.Digest);
-            if (!string.IsNullOrWhiteSpace(digest) &&
-                DigestParser.TryParseDigestHeader(digest!, out var alg, out var value))
-            {
-                if (!string.IsNullOrWhiteSpace(alg))
-                    md.Add(PdndMetadataKeys.PdndDigestAlg, Truncate(alg!, options.MaxValueLength), PdndMetadataSource.Header);
-
-                if (!string.IsNullOrWhiteSpace(value))
-                    md.Add(PdndMetadataKeys.PdndDigestValue, Truncate(value!, options.MaxValueLength), PdndMetadataSource.Header);
-            }
+            AddBounded(md, PdndMetadataKeys.PdndContentDigestAlg, algorithm, PdndMetadataSource.Header, options);
+            AddBounded(md, PdndMetadataKeys.PdndContentDigestValue, value, PdndMetadataSource.Header, options);
         }
 
-        // 5) Content-Digest header (RFC 9530, replaces legacy Digest)
-        if (options.ParseContentDigestHeader)
-        {
-            var contentDigest = GetHeaderFirst(headers, PdndHeaderNames.ContentDigest);
-            if (!string.IsNullOrWhiteSpace(contentDigest) &&
-                DigestParser.TryParseContentDigestHeader(contentDigest!, out var cdAlg, out var cdValue))
-            {
-                if (!string.IsNullOrWhiteSpace(cdAlg))
-                    md.Add(PdndMetadataKeys.PdndContentDigestAlg, Truncate(cdAlg!, options.MaxValueLength), PdndMetadataSource.Header);
-
-                if (!string.IsNullOrWhiteSpace(cdValue))
-                    md.Add(PdndMetadataKeys.PdndContentDigestValue, Truncate(cdValue!, options.MaxValueLength), PdndMetadataSource.Header);
-            }
-        }
-
-        // 6) Agid-JWT-Signature header (PDND request signing)
         if (options.ParseAgidJwtSignature)
-        {
-            var sig = GetHeaderFirst(headers, PdndHeaderNames.AgidJwtSignature);
-            if (!string.IsNullOrWhiteSpace(sig) &&
-                IsTokenLengthAllowed(sig, options) &&
-                JwtDecoder.TryDecode(sig!, out var sigToken))
-            {
-                ExtractTruncated(md, ref scratch, options, scratch => PdndSignatureExtractor.Extract(scratch, sigToken!)); // fail-soft internally
-            }
-        }
+            AddToken(md, GetFirstValue(headers, PdndHeaderNames.AgidJwtSignature), PdndSignatureExtractor.Extract, options, ref scratch);
     }
 
     /// <summary>
-    /// Runs a token extractor into a scratch snapshot and copies the result, truncated to
-    /// <see cref="PdndMetadataOptions.MaxValueLength"/>. The extractors are public and take no
-    /// options, so the bound is applied here rather than inside each of them.
+    /// Decodes a token and adds the claims its extractor finds. An absent, oversized, or
+    /// malformed token adds nothing.
     /// </summary>
-    private static void ExtractTruncated(
+    /// <remarks>
+    /// The token extractors are public and take no options, so each one fills a scratch snapshot
+    /// and the configured limits are applied while copying it.
+    /// </remarks>
+    private static void AddToken(
         PdndCallerMetadata md,
-        ref PdndCallerMetadata? scratch,
+        string? token,
+        Action<PdndCallerMetadata, JwtParts> extract,
         PdndMetadataOptions options,
-        Action<PdndCallerMetadata> extract)
+        ref PdndCallerMetadata? scratch)
     {
-        if (scratch is null)
-            scratch = new PdndCallerMetadata();
-        else
-            scratch.Clear();
+        if (string.IsNullOrWhiteSpace(token) ||
+            token.Length > options.MaxTokenLength ||
+            !JwtDecoder.TryDecode(token, out var parts))
+        {
+            return;
+        }
 
-        extract(scratch);
+        scratch ??= new PdndCallerMetadata();
+        scratch.Clear();
 
-        // Copies the items directly instead of going through Snapshot(), which would build a
-        // dictionary and an array per key only to be thrown away. Untruncated items are reused.
-        scratch.CopyTo(md, options.MaxValueLength, Truncate, key => IsDeniedSignedHeader(key, options));
+        extract(scratch, parts);
+        scratch.CopyTo(md, item => ApplyLimits(item, options));
+    }
+
+    /// <summary>
+    /// Returns the item to store: the same instance when it is within the limits, a truncated
+    /// copy when its value is too long, or <c>null</c> when it must not be stored.
+    /// </summary>
+    private static PdndMetadataItem? ApplyLimits(PdndMetadataItem item, PdndMetadataOptions options)
+    {
+        if (IsDeniedSignedHeader(item.Key, options))
+            return null;
+
+        if (item.Key == PdndMetadataKeys.PdndDpopHtu)
+        {
+            if (!options.CapturePath)
+                return null;
+
+            if (!options.CaptureQueryString)
+                item = WithoutQuery(item);
+        }
+
+        return item.Value.Length <= options.MaxValueLength
+            ? item
+            : item with { Value = Truncate(item.Value, options.MaxValueLength) };
+    }
+
+    private static PdndMetadataItem WithoutQuery(PdndMetadataItem url)
+    {
+        var query = url.Value.IndexOf('?');
+        return query < 0 ? url : url with { Value = url.Value.Substring(0, query) };
     }
 
     /// <summary>
@@ -216,62 +226,32 @@ public sealed class DefaultPdndMetadataExtractor : IPdndMetadataExtractor
         => key.StartsWith(PdndMetadataKeys.PdndSignatureSignedHeaderPrefix, StringComparison.OrdinalIgnoreCase)
            && options.HeaderDenyList.Contains(key.Substring(PdndMetadataKeys.PdndSignatureSignedHeaderPrefix.Length));
 
-    private static bool IsTokenLengthAllowed(string? token, PdndMetadataOptions options)
-        => !string.IsNullOrWhiteSpace(token) && token!.Length <= options.MaxTokenLength;
-
-    private static void PromoteTracing(PdndCallerMetadata md, PdndRequestContext context, PdndMetadataOptions options)
+    /// <summary>
+    /// The AgID/PDND header name first, the hyphenated spelling only when that is absent or
+    /// blank, so that an empty hyphenated header cannot hide a valid official one.
+    /// </summary>
+    private static string? GetTrackingEvidence(IReadOnlyDictionary<string, IReadOnlyList<string>> headers)
     {
-        if (context.TracingHints.TryGetValue("traceparent", out var tp) && !string.IsNullOrWhiteSpace(tp))
-            md.Add(PdndMetadataKeys.TraceParent, Truncate(tp, options.MaxValueLength), PdndMetadataSource.Tracing);
+        var official = GetFirstValue(headers, PdndHeaderNames.AgidJwtTrackingEvidenceAlt);
 
-        if (context.TracingHints.TryGetValue("tracestate", out var ts) && !string.IsNullOrWhiteSpace(ts))
-            md.Add(PdndMetadataKeys.TraceState, Truncate(ts, options.MaxValueLength), PdndMetadataSource.Tracing);
-
-        if (context.TracingHints.TryGetValue("baggage", out var bg) && !string.IsNullOrWhiteSpace(bg))
-            md.Add(PdndMetadataKeys.TraceBaggage, Truncate(bg, options.MaxValueLength), PdndMetadataSource.Tracing);
+        return string.IsNullOrWhiteSpace(official)
+            ? GetFirstValue(headers, PdndHeaderNames.AgidJwtTrackingEvidence)
+            : official;
     }
 
-    private static void PromoteCorrelation(PdndCallerMetadata md, PdndRequestContext context, PdndMetadataOptions options)
-    {
-        if (context.TracingHints.TryGetValue("x-correlation-id", out var corr) && !string.IsNullOrWhiteSpace(corr))
-            md.Add(PdndMetadataKeys.CorrelationId, Truncate(corr, options.MaxValueLength), PdndMetadataSource.Tracing);
-
-        if (context.TracingHints.TryGetValue("x-request-id", out var req) && !string.IsNullOrWhiteSpace(req))
-            md.Add(PdndMetadataKeys.RequestId, Truncate(req, options.MaxValueLength), PdndMetadataSource.Tracing);
-    }
-
-    private static void CaptureHeaders(PdndCallerMetadata md, PdndRequestContext context, PdndMetadataOptions options)
+    private static void AddRawHeaders(
+        PdndCallerMetadata md, IReadOnlyList<PdndRequestHeader> headers, PdndMetadataOptions options)
     {
         var captured = 0;
 
-        foreach (var h in context.Headers)
+        foreach (var header in headers)
         {
-            if (string.IsNullOrWhiteSpace(h.Name))
+            if (!ShouldCapture(header.Name, options))
                 continue;
 
-            // Special cases: signed blobs can be suppressed from raw capture
-            if (PdndHeaderNames.IsTrackingEvidenceHeader(h.Name) && !options.CaptureRawTrackingEvidenceHeader)
-                continue;
-
-            if (PdndHeaderNames.IsDpopHeader(h.Name) && !options.CaptureRawDpopHeader)
-                continue;
-
-            if (PdndHeaderNames.IsDigestHeader(h.Name) && !options.CaptureRawDigestHeader)
-                continue;
-
-            if (PdndHeaderNames.IsSignatureHeader(h.Name) && !options.CaptureRawSignatureHeader)
-                continue;
-
-            if (options.HeaderDenyList.Contains(h.Name))
-                continue;
-
-            if (!options.CaptureAllHeaders && !options.HeaderAllowList.Contains(h.Name))
-                continue;
-
-            // The bound is checked only for a header that would actually be captured. Checking it
-            // before the filters reported truncation when every remaining header was going to be
-            // skipped anyway, which made a complete snapshot look incomplete.
-            if (captured >= options.MaxHeaderCount)
+            // Checked after the filters, so that only a header that would have been captured
+            // counts as truncated.
+            if (captured == options.MaxHeaderCount)
             {
                 md.Add(PdndMetadataKeys.MetadataTruncated, "headers", PdndMetadataSource.Derived);
                 break;
@@ -279,129 +259,91 @@ public sealed class DefaultPdndMetadataExtractor : IPdndMetadataExtractor
 
             captured++;
 
-            var values = h.Values?.Take(Math.Max(1, options.MaxHeaderValuesPerName)) ?? Enumerable.Empty<string>();
-            foreach (var v in values)
-            {
-                if (string.IsNullOrWhiteSpace(v))
-                    continue;
+            var key = PdndMetadataKeys.HeaderPrefix + header.Name.ToLowerInvariant();
+            var count = Math.Min(header.Values?.Count ?? 0, options.MaxHeaderValuesPerName);
 
-                md.Add(
-                    PdndMetadataKeys.HeaderPrefix + h.Name.ToLowerInvariant(),
-                    Truncate(v, options.MaxValueLength),
-                    PdndMetadataSource.Header);
-            }
+            for (var i = 0; i < count; i++)
+                AddBounded(md, key, header.Values![i], PdndMetadataSource.Header, options);
         }
     }
 
-    private static void NormalizeForwardedFor(PdndCallerMetadata md, IReadOnlyDictionary<string, IReadOnlyList<string>> headers, PdndMetadataOptions options)
+    private static bool ShouldCapture(string name, PdndMetadataOptions options)
     {
-        var chain = new List<string>();
+        if (string.IsNullOrWhiteSpace(name) || options.HeaderDenyList.Contains(name))
+            return false;
 
-        // Every value counts, not only the first: each proxy may append its own header line
-        // rather than extend an existing one, and the chain is the concatenation of all of them.
-        foreach (var forwarded in GetHeaderAll(headers, "Forwarded"))
-        {
-            if (string.IsNullOrWhiteSpace(forwarded))
-                continue;
+        return IsRawCaptureEnabled(name, options)
+            && (options.CaptureAllHeaders || options.HeaderAllowList.Contains(name));
+    }
 
-            var parts = forwarded.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            foreach (var part in parts)
-            {
-                var tokens = part.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                foreach (var token in tokens)
-                {
-                    if (token.StartsWith("for=", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var val = token.Substring(4).Trim().Trim('"');
+    /// <summary>
+    /// The PDND headers have their own switches, which apply even when every header is captured.
+    /// Any other header has none, so it is never held back here.
+    /// </summary>
+    private static bool IsRawCaptureEnabled(string name, PdndMetadataOptions options)
+    {
+        if (PdndHeaderNames.IsTrackingEvidenceHeader(name))
+            return options.CaptureRawTrackingEvidenceHeader;
 
-                        // Remove IPv6 brackets if present (RFC 7239 §4)
-                        if (val.Length >= 2 && val[0] == '[')
-                        {
-                            var close = val.IndexOf(']');
-                            if (close > 1)
-                                val = val.Substring(1, close - 1);
-                        }
+        if (PdndHeaderNames.IsDpopHeader(name))
+            return options.CaptureRawDpopHeader;
 
-                        if (!string.IsNullOrWhiteSpace(val))
-                            chain.Add(val);
-                    }
-                }
-            }
-        }
+        if (PdndHeaderNames.IsDigestHeader(name))
+            return options.CaptureRawDigestHeader;
 
-        if (chain.Count == 0)
-        {
-            foreach (var xff in GetHeaderAll(headers, "X-Forwarded-For"))
-            {
-                if (string.IsNullOrWhiteSpace(xff))
-                    continue;
-
-                var parts = xff.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                chain.AddRange(parts.Where(p => !string.IsNullOrWhiteSpace(p)));
-            }
-        }
-
-        if (chain.Count > 0)
-        {
-            md.Add(
-                PdndMetadataKeys.NetForwardedFor,
-                Truncate(string.Join(", ", chain), options.MaxValueLength),
-                PdndMetadataSource.Derived);
-        }
+        return !PdndHeaderNames.IsSignatureHeader(name) || options.CaptureRawSignatureHeader;
     }
 
     /// <summary>
     /// Groups every header value by case-insensitive name, preserving arrival order. Built once
-    /// per request: the PDND extraction path looks up at least nine well-known headers.
+    /// per request, because the PDND headers are looked up one by one.
     /// </summary>
-    private static Dictionary<string, IReadOnlyList<string>> BuildHeaderLookup(PdndRequestContext context)
+    private static Dictionary<string, IReadOnlyList<string>> BuildHeaderLookup(IReadOnlyList<PdndRequestHeader> headers)
     {
-        var lookup = new Dictionary<string, IReadOnlyList<string>>(context.Headers.Count, StringComparer.OrdinalIgnoreCase);
+        var lookup = new Dictionary<string, IReadOnlyList<string>>(headers.Count, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var header in context.Headers)
+        foreach (var header in headers)
         {
             if (string.IsNullOrWhiteSpace(header.Name) || header.Values is null)
                 continue;
 
             // The common case, one entry per name, stores the caller's list as is: no copy.
-            if (!lookup.TryGetValue(header.Name, out var existing))
-            {
-                lookup[header.Name] = header.Values;
-                continue;
-            }
-
-            // A repeated name is rare. Merge into a new list, never into the caller's.
-            var merged = new List<string>(existing.Count + header.Values.Count);
-            merged.AddRange(existing);
-            merged.AddRange(header.Values);
-            lookup[header.Name] = merged;
+            // A repeated name is merged into a new list, never into the caller's.
+            lookup[header.Name] = lookup.TryGetValue(header.Name, out var existing)
+                ? [.. existing, .. header.Values]
+                : header.Values;
         }
 
         return lookup;
     }
 
     /// <summary>First value of a header. Token headers use the first value only.</summary>
-    private static string? GetHeaderFirst(IReadOnlyDictionary<string, IReadOnlyList<string>> headers, string name)
+    private static string? GetFirstValue(IReadOnlyDictionary<string, IReadOnlyList<string>> headers, string name)
         => headers.TryGetValue(name, out var values) && values.Count > 0 ? values[0] : null;
 
     /// <summary>Every value of a header, across repeated lines, in arrival order.</summary>
-    private static IReadOnlyList<string> GetHeaderAll(IReadOnlyDictionary<string, IReadOnlyList<string>> headers, string name)
-        => headers.TryGetValue(name, out var values) ? values : Array.Empty<string>();
+    private static IReadOnlyList<string> GetAllValues(IReadOnlyDictionary<string, IReadOnlyList<string>> headers, string name)
+        => headers.TryGetValue(name, out var values) ? values : [];
+
+    /// <summary>Adds a value truncated to the configured length; a blank one is ignored.</summary>
+    private static void AddBounded(
+        PdndCallerMetadata md, string key, string? value, PdndMetadataSource source, PdndMetadataOptions options)
+    {
+        if (!string.IsNullOrWhiteSpace(value))
+            md.Add(key, Truncate(value, options.MaxValueLength), source);
+    }
 
     /// <summary>
-    /// Truncates to at most <paramref name="maxLen"/> UTF-16 code units without splitting a
+    /// Truncates to at most <paramref name="maxLength"/> UTF-16 code units without splitting a
     /// surrogate pair: a lone high surrogate is invalid UTF-16 and can make a downstream encoder
     /// or log sink substitute or reject the whole value.
     /// </summary>
-    private static string Truncate(string value, int maxLen)
+    private static string Truncate(string value, int maxLength)
     {
-        if (maxLen <= 0)
-            return string.Empty;
-
-        if (value.Length <= maxLen)
+        if (value.Length <= maxLength)
             return value;
 
-        var cut = char.IsHighSurrogate(value[maxLen - 1]) ? maxLen - 1 : maxLen;
+        var cut = char.IsHighSurrogate(value[maxLength - 1]) ? maxLength - 1 : maxLength;
         return value.Substring(0, cut);
     }
 }

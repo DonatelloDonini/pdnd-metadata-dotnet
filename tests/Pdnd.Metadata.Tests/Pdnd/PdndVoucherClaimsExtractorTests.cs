@@ -1,6 +1,6 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
-using FluentAssertions;
+// This code is licensed under MIT license (see LICENSE for details)
+using AwesomeAssertions;
 using Pdnd.Metadata.Extraction;
 using Pdnd.Metadata.Extraction.Jwt;
 using Pdnd.Metadata.Extraction.Pdnd;
@@ -117,8 +117,7 @@ public class PdndVoucherClaimsExtractorTests
         var act = () => PdndVoucherClaimsExtractor.Extract(md, jwt);
 
         act.Should().NotThrow();
-        md.GetFirstValue(PdndMetadataKeys.PdndVoucherAlg).Should().Be("RS256");
-        md.GetFirstValue(PdndMetadataKeys.PdndVoucherPurposeId).Should().BeNull();
+        md.Snapshot().Should().BeEmpty("a token is read as a unit");
     }
 
     [Fact]

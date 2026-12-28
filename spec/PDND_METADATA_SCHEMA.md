@@ -1,6 +1,6 @@
 # PDND Metadata Schema – Canonical Keys Reference
 
-> **Version**: 1.2.0  
+> **Version**: 1.3.0  
 > **Library**: `Pdnd.Metadata` / `Pdnd.Metadata.AspNetCore`  
 > **Target**: .NET 8+ / .NET 10+ (multi-target)  
 > **Approach**: Best-effort, fail-soft, no signature validation
@@ -33,8 +33,8 @@ and the AgID ModI security patterns. Neither PagoPA nor AgID publishes or endors
 | `http.method` | string | Derived | HTTP method (GET, POST, …) |
 | `http.scheme` | string | Connection | Request scheme (http/https) |
 | `http.host` | string | Connection | Request host |
-| `http.path` | string | Derived | Request path |
-| `http.query` | string | Derived | Raw query string (truncated) |
+| `http.path` | string | Derived | Request path, unless `CapturePath` is off |
+| `http.query` | string | Derived | Raw query string (truncated), unless `CaptureQueryString` is off |
 | `http.header.<name>` | string | Header | Raw header value (lowercase name) |
 | `net.remote_ip` | string | Connection | Client remote IP address |
 | `net.remote_port` | string | Connection | Client remote port |
@@ -111,6 +111,19 @@ Reference: [PDND – Utilizzare i voucher](https://developer.pagopa.it/pdnd-inte
 | `pdnd.voucher.cnf.jkt` | `cnf.jkt` | Claims | JWK thumbprint of the key bound to a DPoP voucher (RFC 9449 §6.1). DPoP vouchers only |
 | `pdnd.voucher.digest.alg` | `digest.alg` | Claims | Hash algorithm of the tracking evidence (`SHA256`). AUDIT_REST_02 only |
 | `pdnd.voucher.digest.value` | `digest.value` | Claims | Hash of the `Agid-JWT-TrackingEvidence` JWS. AUDIT_REST_02 only |
+
+### Payload (Asynchronous Exchanges)
+
+Present only on vouchers for e-services that use the asynchronous exchange with callback. The
+operating manual [describes the flow](https://developer.pagopa.it/pdnd-interoperabilita/guides/manuale-operativo-pdnd-interoperabilita/v1.0/riferimenti-tecnici/e-service/scambi-di-dati-asincroni)
+without listing the claims, which are taken from the
+[PDND source code](https://github.com/pagopa/interop-be-monorepo/blob/main/packages/commons/src/interop-token/models.ts).
+
+| Canonical Key | JWT Claim | Source | Description |
+|---------------|-----------|--------|-------------|
+| `pdnd.voucher.interactionId` | `interactionId` | Claims | Identifier shared by every call of one exchange |
+| `pdnd.voucher.scope` | `scope` | Claims | Phase: `start_interaction`, `callback_invocation`, `get_resource`, `confirmation` |
+| `pdnd.voucher.urlCallback` | `urlCallback` | Claims | Callback API of the fruitore, if present. Unverified: never call it before the voucher has been validated |
 
 ### Payload (Legacy or Non-Standard Claims)
 
@@ -265,6 +278,8 @@ Reference: [AgID – Linee Guida sull'interoperabilità tecnica](https://www.agi
 | `MaxValueLength` | `2048` | Max length before truncation, including claims decoded from tokens |
 | `MaxTokenLength` | `16384` | Max JWT/JWS length to attempt decoding |
 | `PathExclusions` | empty | Path prefixes skipped entirely, matched by whole segment (`/health` does not exclude `/healthcare`) |
+| `CapturePath` | `true` | Store the request path: `http.path` and `pdnd.dpop.htu` |
+| `CaptureQueryString` | `true` | Store the query string: `http.query`, and the query of a non-conformant `pdnd.dpop.htu` |
 | `PromoteTracingHeaders` | `true` | Promote W3C/correlation headers to canonical keys |
 | `NormalizeForwardedHeaders` | `true` | Parse and normalize `Forwarded` / `X-Forwarded-For` |
 | `ParsePdndVoucherFromAuthorizationBearer` | `true` | Decode the voucher from `Authorization` (`Bearer` or `DPoP` scheme) |
@@ -288,6 +303,7 @@ Coverage means the keys are extracted. Nothing in this table is verified.
 |---------|-------------|--------|
 | **PDND voucher, Bearer** | `Authorization: Bearer <JWT>` | ✅ Full |
 | **PDND voucher, DPoP** (RFC 9449) | `Authorization: DPoP <JWT>` + `DPoP` | ✅ Full (the proof `jwk` is not extracted) |
+| **PDND voucher, asynchronous exchange** | `Authorization: Bearer <JWT>` or `DPoP <JWT>` | ✅ Full |
 | **ID_AUTH_REST_01/02** (ModI token in `Authorization`) | `Authorization: Bearer <JWT>` | ⚠️ Partial: registered claims only, under `pdnd.voucher.*` |
 | **INTEGRITY_REST_01** | `Agid-JWT-Signature` + `Digest` | ✅ Full |
 | **INTEGRITY_REST_02** | `Agid-JWT-Signature` (+ `Digest`) | ✅ Full |
@@ -311,3 +327,5 @@ Coverage means the keys are extracted. Nothing in this table is verified.
 4. **Security considerations**: Raw signed blobs (tracking evidence, DPoP proofs, signatures) are suppressed by default. Enable `CaptureRaw*` options only when required for debugging and **never in production logs exposed externally**.
 
 5. **Identity claims are unverified.** `consumerId`, `purposeId`, and the other identifiers are whatever the caller put in the token until the voucher has been validated. Do not authorize on them, and bound any use that creates state per distinct value (metrics, caches).
+
+6. **Paths and query strings can hold personal data.** Under [Annex 7 of the PDND guidelines](https://www.agid.gov.it/sites/agid/files/2026-11/Linee_guida_PDND_v2_allegato_7.pdf) (November 2026), e-services of public administrations and public service operators that concern people registered in ANPR or AIRE must receive the ID ANPR as a path or query parameter. The identifier then ends up in `http.path` or `http.query` and, when it is in the path, in `pdnd.dpop.htu` as well. Implementations should let operators leave these keys out.

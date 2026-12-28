@@ -1,6 +1,6 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
-using FluentAssertions;
+// This code is licensed under MIT license (see LICENSE for details)
+using AwesomeAssertions;
 using Pdnd.Metadata.Extraction.Pdnd;
 
 namespace Pdnd.Metadata.Tests.Pdnd;
@@ -109,5 +109,18 @@ public class DigestParserTests
     public void TryParseContentDigestHeader_ShouldReturnFalse_ForInvalid(string? input)
     {
         DigestParser.TryParseContentDigestHeader(input!, out _, out _).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("SHA 256=abc, SHA-512=def")]     // not an algorithm name
+    [InlineData("SHA-256=\"\", SHA-512=def")]    // empty value
+    [InlineData("SHA-256=, SHA-512=def")]
+    public void BothParsers_SkipAnUnusableEntry_AndReadTheNextOne(string header)
+    {
+        DigestParser.TryParseDigestHeader(header, out var algorithm, out var value).Should().BeTrue();
+        (algorithm, value).Should().Be(("SHA-512", "def"));
+
+        DigestParser.TryParseContentDigestHeader(header, out algorithm, out value).Should().BeTrue();
+        (algorithm, value).Should().Be(("SHA-512", "def"));
     }
 }

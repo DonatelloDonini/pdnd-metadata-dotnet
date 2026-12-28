@@ -1,7 +1,9 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
+using System.Diagnostics;
 using Pdnd.Metadata.AspNetCore.Binding;
 using Pdnd.Metadata.AspNetCore.Extensions;
+using Pdnd.Metadata.Diagnostics;
 using Pdnd.Metadata.Extraction;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -41,12 +43,22 @@ builder.Services.AddPdndMetadata(options =>
     options.MaxTokenLength = 16_384;
 });
 
+// Optional: only needed to change the defaults. The counter dimensions come from a voucher that
+// is not verified here, so the number of distinct values recorded for each one is bounded.
+builder.Services.AddPdndDiagnostics(options => options.MaxDistinctValuesPerDimension = 200);
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
+// In a real service, place this after UseAuthentication() and before UseAuthorization().
 app.UsePdndMetadata();
+
+// Reads the snapshot produced above: it writes tags on the request activity and increments the
+// "pdnd.requests" counter. OpenTelemetry picks both up with AddAspNetCoreInstrumentation() and
+// AddMeter(PdndInstrumentation.MeterName).
+app.UsePdndDiagnostics();
 
 if (app.Environment.IsDevelopment())
 {
@@ -109,6 +121,9 @@ app.MapGet("/minimal/pdnd", (PdndCallerMetadataParameter pdnd) =>
             producerId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherProducerId),
             eserviceId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherEserviceId),
             descriptorId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherDescriptorId),
+            interactionId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherInteractionId),
+            scope = md.GetFirstValue(PdndMetadataKeys.PdndVoucherScope),
+            urlCallback = md.GetFirstValue(PdndMetadataKeys.PdndVoucherUrlCallback),
             cnfJkt = md.GetFirstValue(PdndMetadataKeys.PdndVoucherCnfJkt)
         },
         trackingEvidence = new
@@ -175,6 +190,13 @@ app.MapGet("/minimal/dpop", (PdndCallerMetadataParameter pdnd) =>
     });
 })
 .WithName("GetDpopFields");
+
+// Shows what Pdnd.Metadata.Diagnostics wrote on the activity ASP.NET Core created for the request
+app.MapGet("/minimal/activity", () =>
+    Results.Ok(Activity.Current?.TagObjects
+        .Where(tag => tag.Key.StartsWith("pdnd.", StringComparison.Ordinal))
+        .ToDictionary(tag => tag.Key, tag => tag.Value)))
+.WithName("GetActivityTags");
 
 app.MapGet("/minimal/sanity", (PdndCallerMetadataParameter pdnd) =>
 {

@@ -1,5 +1,6 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 namespace Pdnd.Metadata.Extraction.Jwt;
@@ -12,7 +13,7 @@ public static class JwtJsonReader
     /// <summary>
     /// Tries to read a string property from a JSON element.
     /// </summary>
-    public static bool TryReadString(JsonElement root, string name, out string? value)
+    public static bool TryReadString(JsonElement root, string name, [NotNullWhen(true)] out string? value)
     {
         value = null;
 
@@ -89,7 +90,7 @@ public static class JwtJsonReader
                     {
                         var name = element.GetString();
                         if (!string.IsNullOrWhiteSpace(name))
-                            result.Add(new KeyValuePair<string, string>(name!.Trim().ToLowerInvariant(), string.Empty));
+                            result.Add(new KeyValuePair<string, string>(name.Trim().ToLowerInvariant(), string.Empty));
                     }
                 }
 
@@ -100,7 +101,7 @@ public static class JwtJsonReader
                 if (string.IsNullOrWhiteSpace(raw))
                     return false;
 
-                foreach (var name in raw!.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                foreach (var name in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     result.Add(new KeyValuePair<string, string>(name.ToLowerInvariant(), string.Empty));
 
                 break;
@@ -120,7 +121,7 @@ public static class JwtJsonReader
     /// Tries to read an "aud" claim that can be either string or array of strings.
     /// Returns a single normalized string (comma-separated).
     /// </summary>
-    public static bool TryReadAudience(JsonElement root, out string? value)
+    public static bool TryReadAudience(JsonElement root, [NotNullWhen(true)] out string? value)
     {
         value = null;
 
@@ -142,7 +143,7 @@ public static class JwtJsonReader
                 {
                     var s = el.GetString();
                     if (!string.IsNullOrWhiteSpace(s))
-                        list.Add(s!);
+                        list.Add(s);
                 }
             }
 

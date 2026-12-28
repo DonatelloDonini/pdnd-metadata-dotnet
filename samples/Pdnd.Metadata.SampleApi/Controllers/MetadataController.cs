@@ -1,5 +1,5 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Mvc;
 using Pdnd.Metadata.AspNetCore.Access;
 using Pdnd.Metadata.AspNetCore.Binding;
@@ -54,7 +54,10 @@ public sealed class MetadataController : ControllerBase
             pdndVoucherIss = md.GetFirstValue(PdndMetadataKeys.PdndVoucherIss),
             pdndVoucherSub = md.GetFirstValue(PdndMetadataKeys.PdndVoucherSub),
             pdndPurposeId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherPurposeId),
-            pdndClientId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherClientId),
+            pdndConsumerId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherConsumerId),
+            pdndEserviceId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherEserviceId),
+            pdndClientId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherClientIdUnderscore)
+                           ?? md.GetFirstValue(PdndMetadataKeys.PdndVoucherClientId),
 
             // Tracking evidence (best-effort decoded)
             pdndTrackingAlg = md.GetFirstValue(PdndMetadataKeys.PdndTrackingAlg),

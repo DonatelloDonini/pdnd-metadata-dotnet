@@ -1,5 +1,5 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 namespace Pdnd.Metadata.Models;
 
 /// <summary>
@@ -153,28 +153,20 @@ public sealed class PdndCallerMetadata
     }
 
     /// <summary>
-    /// Adds every item to <paramref name="target"/>, passing values longer than
-    /// <paramref name="maxValueLength"/> through <paramref name="truncate"/>. Items within the
-    /// bound are added as the same instance, so the common case allocates nothing.
+    /// Adds every item to <paramref name="target"/> as returned by <paramref name="transform"/>,
+    /// skipping those for which it returns <c>null</c>. Unlike <see cref="Snapshot"/>, this
+    /// builds no intermediate copy.
     /// </summary>
-    internal void CopyTo(
-        PdndCallerMetadata target,
-        int maxValueLength,
-        Func<string, int, string> truncate,
-        Func<string, bool>? skipKey = null)
+    internal void CopyTo(PdndCallerMetadata target, Func<PdndMetadataItem, PdndMetadataItem?> transform)
     {
         lock (_lock)
         {
-            foreach (var kvp in _items)
+            foreach (var items in _items.Values)
             {
-                if (skipKey is not null && skipKey(kvp.Key))
-                    continue;
-
-                foreach (var item in kvp.Value)
+                foreach (var item in items)
                 {
-                    target.Add(item.Value.Length <= maxValueLength
-                        ? item
-                        : item with { Value = truncate(item.Value, maxValueLength) });
+                    if (transform(item) is { } transformed)
+                        target.Add(transformed);
                 }
             }
         }

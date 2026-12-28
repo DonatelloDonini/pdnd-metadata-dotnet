@@ -1,16 +1,11 @@
-﻿// (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
+// This code is licensed under MIT license (see LICENSE for details)
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Pdnd.Metadata.AspNetCore.Constants;
 using Pdnd.Metadata.AspNetCore.Middleware;
 using Pdnd.Metadata.Extraction;
-using Pdnd.Metadata.Models;
-using Pdnd.Metadata.Options;
-using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace Pdnd.Metadata.AspNetCore.Extensions;
 
@@ -43,10 +38,7 @@ public static class PdndMetadataApplicationBuilderExtensions
         ArgumentNullException.ThrowIfNull(app);
 
         var logger = app.ApplicationServices.GetService<ILoggerFactory>()?.CreateLogger<PdndMetadataMiddleware>();
-        var fallbackExtractor = new DefaultPdndMetadataExtractor();
-        var fallbackOptions = MsOptions.Create(new PdndMetadataOptions());
-        var warnedMissing = 0;
-        var resolutionFailures = 0;
+        var services = new PdndMetadataServiceResolver(logger);
 
         return app.Use(next =>
         {
@@ -54,57 +46,12 @@ public static class PdndMetadataApplicationBuilderExtensions
 
             return context =>
             {
-                IPdndMetadataExtractor? extractor;
-                IOptions<PdndMetadataOptions>? options;
+                if (services.TryResolve(context, out var extractor, out var options))
+                    return middleware.InvokeAsync(context, extractor, options);
 
-                try
-                {
-                    extractor = context.RequestServices?.GetService<IPdndMetadataExtractor>();
-                    options = context.RequestServices?.GetService<IOptions<PdndMetadataOptions>>();
-                }
-                catch (Exception ex)
-                {
-                    // Registered but broken: do not substitute the defaults, which would ignore
-                    // the configured exclusions and capture restrictions. Skip extraction.
-                    Log(logger, ref resolutionFailures, ex,
-                        "Failed to resolve the PDND metadata services. Continuing with empty metadata.");
-                    context.Items.TryAdd(PdndMetadataAspNetCoreConstants.HttpContextItemKey, new PdndCallerMetadata());
-                    return next(context);
-                }
-
-                if (extractor is null && Interlocked.Exchange(ref warnedMissing, 1) == 0)
-                {
-                    Log(logger, ref warnedMissing, null,
-                        "UsePdndMetadata() found no IPdndMetadataExtractor; call services.AddPdndMetadata(). " +
-                        "Extraction runs with the default extractor.");
-                }
-
-                // Options are absent only when no options infrastructure is registered at all,
-                // in which case nothing could have configured them: the defaults are faithful.
-                return middleware.InvokeAsync(context, extractor ?? fallbackExtractor, options ?? fallbackOptions);
+                PdndMetadataMiddleware.StoreEmptySnapshot(context);
+                return next(context);
             };
         });
-    }
-
-    /// <summary>
-    /// Logs a warning the first time (with the exception, if any), debug entries afterwards, and
-    /// never lets a failing logger fail the request.
-    /// </summary>
-    private static void Log(ILogger? logger, ref int counter, Exception? exception, string message)
-    {
-        if (logger is null)
-            return;
-
-        try
-        {
-            if (exception is null || Interlocked.Increment(ref counter) == 1)
-                logger.LogWarning(exception, message);
-            else
-                logger.LogDebug("{Message} ({Reason})", message, exception.Message);
-        }
-        catch
-        {
-            // Fail-soft.
-        }
     }
 }

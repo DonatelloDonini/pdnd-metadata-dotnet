@@ -1,7 +1,7 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System.Diagnostics;
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Pdnd.Metadata.AspNetCore.Constants;
 using Pdnd.Metadata.Diagnostics;
@@ -114,10 +114,53 @@ public sealed class PdndDiagnosticsMiddlewareTests
     }
 
     [Fact]
+    public void Record_PromotesTheAsynchronousExchange_ButNotItsCallbackUrl()
+    {
+        var metadata = new PdndCallerMetadata();
+        metadata.Add(PdndMetadataKeys.PdndVoucherInteractionId, "interaction-1", PdndMetadataSource.Claims);
+        metadata.Add(PdndMetadataKeys.PdndVoucherScope, "get_resource", PdndMetadataSource.Claims);
+        metadata.Add(PdndMetadataKeys.PdndVoucherUrlCallback, "https://fruitore.example.it/cb", PdndMetadataSource.Claims);
+
+        var collected = new List<Activity>();
+        using var listener = CreateListener(collected);
+        ActivitySource.AddActivityListener(listener);
+
+        using var source = new ActivitySource("test");
+        using var activity = source.StartActivity("request");
+
+        PdndInstrumentation.Record(metadata);
+
+        activity!.GetTagItem(PdndMetadataKeys.PdndVoucherInteractionId).Should().Be("interaction-1");
+        activity.GetTagItem(PdndMetadataKeys.PdndVoucherScope).Should().Be("get_resource");
+        activity.GetTagItem(PdndMetadataKeys.PdndVoucherUrlCallback).Should().BeNull();
+    }
+
+    [Fact]
     public void Record_WithNullMetadata_DoesNotThrow()
     {
         var act = () => PdndInstrumentation.Record(null);
 
         act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void Record_PromotesExactlyTheDocumentedTags()
+    {
+        // Every known key is present; only the ones below may become tags.
+        var metadata = new PdndCallerMetadata();
+        foreach (var field in typeof(PdndMetadataKeys).GetFields())
+            metadata.Add((string)field.GetRawConstantValue()!, "value", PdndMetadataSource.Derived);
+
+        using var activity = new Activity("request").Start();
+
+        PdndInstrumentation.Record(metadata, new PdndDiagnosticsOptions());
+
+        activity.Tags.Select(tag => tag.Key).Should().BeEquivalentTo(
+            "pdnd.voucher.iss", "pdnd.voucher.sub", "pdnd.voucher.purposeId", "pdnd.voucher.clientId",
+            "pdnd.voucher.client_id", "pdnd.voucher.consumerId", "pdnd.voucher.organizationId",
+            "pdnd.voucher.eserviceId", "pdnd.voucher.descriptorId", "pdnd.voucher.interactionId",
+            "pdnd.voucher.scope", "pdnd.voucher.jti", "pdnd.trackingEvidence.jti", "pdnd.signature.kid",
+            "pdnd.signature.signed_headers", "pdnd.dpop.htm", "pdnd.digest.alg", "pdnd.content_digest.alg",
+            "metadata.truncated");
     }
 }

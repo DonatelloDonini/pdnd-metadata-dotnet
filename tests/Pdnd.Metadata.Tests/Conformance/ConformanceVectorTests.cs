@@ -1,11 +1,12 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System.Text.Json;
-using FluentAssertions;
+using AwesomeAssertions;
 using Pdnd.Metadata.Extraction;
 using Pdnd.Metadata.Models;
 using Pdnd.Metadata.Options;
 using Pdnd.Metadata.RequestContext;
+using Pdnd.Metadata.Tests.TestHelpers;
 
 namespace Pdnd.Metadata.Tests.Conformance;
 
@@ -97,19 +98,5 @@ public sealed class ConformanceVectorTests
     }
 
     private static JsonDocument LoadCorpus()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-
-        while (directory is not null)
-        {
-            var candidate = Path.Combine(directory.FullName, "spec", "vectors", "vectors.json");
-            if (File.Exists(candidate))
-                return JsonDocument.Parse(File.ReadAllText(candidate));
-
-            directory = directory.Parent;
-        }
-
-        throw new FileNotFoundException(
-            "Could not locate spec/vectors/vectors.json by walking up from the test output directory.");
-    }
+        => JsonDocument.Parse(RepositoryFiles.ReadAllText("spec", "vectors", "vectors.json"));
 }
