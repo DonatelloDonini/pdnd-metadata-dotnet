@@ -22,7 +22,7 @@ from typing import Any
 
 __all__ = ["extract", "SPEC_VERSION"]
 
-SPEC_VERSION = "1.3.0"
+SPEC_VERSION = "1.4.0"
 
 MAX_TOKEN_LENGTH = 16384
 
@@ -265,7 +265,8 @@ def extract(headers: Mapping[str, str | Sequence[str]]) -> dict[str, str]:
     for names, prefix in _TOKEN_HEADERS:
         for name in names:
             raw = lookup.get(name)
-            if raw:
+            # A blank header counts as absent, so the next spelling is read instead.
+            if raw and raw.strip():
                 emit_token(prefix, raw)
                 break
 

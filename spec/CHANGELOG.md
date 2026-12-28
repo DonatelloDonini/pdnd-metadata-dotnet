@@ -4,6 +4,15 @@ This file tracks the PDND metadata extraction specification and its conformance 
 versioned independently of any implementation: the `Pdnd.Metadata` packages have their own
 version and their own changelog.
 
+## [1.4.0]
+
+### Added
+
+- One vector, taking the corpus from 34 to 35:
+  - `tracking-004`, a blank `Agid-JWT-TrackingEvidence` next to a hyphenated
+    `Agid-JWT-Tracking-Evidence`, which must then be read. The rule has been in the specification
+    since 1.2.0, but no vector covered it and the Python reference did not follow it.
+
 ## [1.3.0]
 
 ### Added
