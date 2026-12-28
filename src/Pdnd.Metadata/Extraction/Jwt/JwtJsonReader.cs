@@ -17,12 +17,12 @@ public static class JwtJsonReader
     {
         value = null;
 
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(name, out var prop))
+        if (root.ValueKind != JsonValueKind.Object || !TryGetProperty(root, name, out var prop))
             return false;
 
         if (prop.ValueKind == JsonValueKind.String)
         {
-            value = prop.GetString();
+            value = GetStringOrNull(prop);
             return !string.IsNullOrWhiteSpace(value);
         }
 
@@ -57,7 +57,7 @@ public static class JwtJsonReader
     {
         pairs = Array.Empty<KeyValuePair<string, string>>();
 
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("signed_headers", out var claim))
+        if (root.ValueKind != JsonValueKind.Object || !TryGetProperty(root, "signed_headers", out var claim))
             return false;
 
         var result = new List<KeyValuePair<string, string>>();
@@ -71,24 +71,25 @@ public static class JwtJsonReader
                     {
                         foreach (var property in element.EnumerateObject())
                         {
-                            if (string.IsNullOrWhiteSpace(property.Name))
+                            var headerName = GetNameOrNull(property);
+                            if (string.IsNullOrWhiteSpace(headerName))
                                 continue;
 
                             var headerValue = property.Value.ValueKind == JsonValueKind.String
-                                ? property.Value.GetString() ?? string.Empty
+                                ? GetStringOrNull(property.Value) ?? string.Empty
                                 : property.Value.GetRawText();
 
                             // Trimmed like every other encoding: a padded name such as
                             // " authorization" is the same header, and must meet the same
                             // credential checks rather than slip past them.
                             result.Add(new KeyValuePair<string, string>(
-                                property.Name.Trim().ToLowerInvariant(),
+                                headerName.Trim().ToLowerInvariant(),
                                 headerValue));
                         }
                     }
                     else if (element.ValueKind == JsonValueKind.String)
                     {
-                        var name = element.GetString();
+                        var name = GetStringOrNull(element);
                         if (!string.IsNullOrWhiteSpace(name))
                             result.Add(new KeyValuePair<string, string>(name.Trim().ToLowerInvariant(), string.Empty));
                     }
@@ -97,7 +98,7 @@ public static class JwtJsonReader
                 break;
 
             case JsonValueKind.String:
-                var raw = claim.GetString();
+                var raw = GetStringOrNull(claim);
                 if (string.IsNullOrWhiteSpace(raw))
                     return false;
 
@@ -125,12 +126,12 @@ public static class JwtJsonReader
     {
         value = null;
 
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("aud", out var aud))
+        if (root.ValueKind != JsonValueKind.Object || !TryGetProperty(root, "aud", out var aud))
             return false;
 
         if (aud.ValueKind == JsonValueKind.String)
         {
-            value = aud.GetString();
+            value = GetStringOrNull(aud);
             return !string.IsNullOrWhiteSpace(value);
         }
 
@@ -141,7 +142,7 @@ public static class JwtJsonReader
             {
                 if (el.ValueKind == JsonValueKind.String)
                 {
-                    var s = el.GetString();
+                    var s = GetStringOrNull(el);
                     if (!string.IsNullOrWhiteSpace(s))
                         list.Add(s);
                 }
@@ -155,5 +156,60 @@ public static class JwtJsonReader
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Finds a property of a JSON object, ignoring any other property whose name is unreadable.
+    /// </summary>
+    internal static bool TryGetProperty(JsonElement root, string name, out JsonElement value)
+    {
+        try
+        {
+            return root.TryGetProperty(name, out value);
+        }
+        catch (InvalidOperationException)
+        {
+            // The lookup unescapes the names it passes over, and stops at one it cannot read.
+            value = default;
+            var found = false;
+            foreach (var property in root.EnumerateObject())
+            {
+                if (GetNameOrNull(property) == name)
+                {
+                    // The last duplicate wins, as in JsonElement.TryGetProperty.
+                    value = property.Value;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+    }
+
+    // An escape such as "\ud800" without its other half is valid JSON (RFC 8259 §8.2), but
+    // System.Text.Json throws when it is read as a string. Such a string is treated as absent,
+    // so that it does not take the rest of the token with it.
+    private static string? GetStringOrNull(JsonElement element)
+    {
+        try
+        {
+            return element.GetString();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    private static string? GetNameOrNull(JsonProperty property)
+    {
+        try
+        {
+            return property.Name;
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 }

@@ -69,7 +69,7 @@ internal static class TokenClaims
         value = default;
 
         return payload.ValueKind == JsonValueKind.Object
-               && payload.TryGetProperty(claim, out value)
+               && JwtJsonReader.TryGetProperty(payload, claim, out value)
                && value.ValueKind == JsonValueKind.Object;
     }
 
