@@ -57,4 +57,26 @@ public sealed class ForwardedChainTests
         first.Should().Equal("for=1.1.1.1");
         second.Should().Equal("for=2.2.2.2");
     }
+
+    [Theory]
+    [InlineData("For=1.1.1.1;Proto=https", "1.1.1.1")]
+    [InlineData("proto=https; for=1.1.1.1 , for=2.2.2.2", "1.1.1.1, 2.2.2.2")]
+    [InlineData("for=\"[2001:db8::1]:4711\"", "2001:db8::1")]
+    [InlineData("for=, for=2.2.2.2", "2.2.2.2")]
+    public void Forwarded_ToleratesCaseSpacingAndEmptyElements(string header, string expected)
+    {
+        var md = new DefaultPdndMetadataExtractor().Extract(
+            Context(new PdndRequestHeader("Forwarded", new[] { header })), new PdndMetadataOptions());
+
+        md.GetFirstValue(PdndMetadataKeys.NetForwardedFor).Should().Be(expected);
+    }
+
+    [Fact]
+    public void XForwardedFor_SkipsEmptyElements()
+    {
+        var md = new DefaultPdndMetadataExtractor().Extract(
+            Context(new PdndRequestHeader("X-Forwarded-For", new[] { "1.1.1.1,, 2.2.2.2 ,", " " })), new PdndMetadataOptions());
+
+        md.GetFirstValue(PdndMetadataKeys.NetForwardedFor).Should().Be("1.1.1.1, 2.2.2.2");
+    }
 }

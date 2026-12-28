@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   personal data, such as the ID ANPR that Annex 7 of the PDND guidelines requires as a path or
   query parameter. They also apply to the DPoP `htu` claim, which repeats the request URL.
 
+### Fixed
+
+- A token whose JOSE header is readable but whose payload is not a JSON object no longer produces
+  the header keys, such as `pdnd.voucher.alg`. The specification requires a token to be read as a
+  unit; the same applies to a header that is not a JSON object.
+
 ### Changed
 
 - Internal refactoring with no behavioural or public API change: the four token extractors share
@@ -31,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   verifies it with `dotnet format --verify-no-changes`.
 - Source headers name the licence file `LICENSE`, as it is actually called.
 - Tests are grouped by the behaviour they cover.
+- New tests pin every key name, tag, and default header list as text, and exercise the library on
+  a Kestrel server over HTTP. Four conformance vectors that passed for the wrong reason are fixed.
 - NuGet lock files (`packages.lock.json`) for every project, and `dotnet restore --locked-mode`
   in CI, CodeQL, and the publish workflow. This resolves the OpenSSF Scorecard
   Pinned-Dependencies finding on the unpinned restore: a dependency can no longer change between

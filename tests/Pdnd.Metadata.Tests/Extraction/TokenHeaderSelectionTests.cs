@@ -71,4 +71,21 @@ public sealed class TokenHeaderSelectionTests
 
         md.GetFirstValue(PdndMetadataKeys.PdndTrackingJti).Should().Be("te-1");
     }
+
+    [Fact]
+    public void ABlankOfficialTrackingEvidence_DoesNotHideTheHyphenatedOne()
+    {
+        var md = new DefaultPdndMetadataExtractor().Extract(new PdndRequestContext
+        {
+            Method = "GET",
+            Headers = new[]
+            {
+                new PdndRequestHeader("Agid-JWT-TrackingEvidence", new[] { " " }),
+                new PdndRequestHeader("Agid-JWT-Tracking-Evidence",
+                    new[] { Base64UrlTestHelper.Jwt("{\"alg\":\"RS256\"}", "{\"jti\":\"evidence-1\"}", "sig") })
+            }
+        }, new PdndMetadataOptions());
+
+        md.GetFirstValue(PdndMetadataKeys.PdndTrackingJti).Should().Be("evidence-1");
+    }
 }

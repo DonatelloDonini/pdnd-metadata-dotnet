@@ -17,6 +17,13 @@ version and their own changelog.
 - An implementor note on personal data in paths and query strings, and the `CapturePath` and
   `CaptureQueryString` options that leave them out. The defaults do not change what is produced.
 
+### Changed
+
+- **Four vectors now test what they describe.** `adversarial-001` to `adversarial-004` carried
+  tokens that were unreadable for other reasons too, so an implementation could accept four
+  segments, standard Base64 characters, invalid UTF-8, or a payload that is not JSON and still
+  pass. Each token is now well formed except for the defect it names. The rules are unchanged.
+
 ## [1.2.0]
 
 ### Added

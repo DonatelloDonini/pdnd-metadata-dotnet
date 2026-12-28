@@ -248,8 +248,8 @@ application that uses it.
 - **It costs little.** A full PDND request, with voucher, DPoP proof, tracking evidence, signature,
   and digest, takes a few tens of microseconds and a few tens of KB of memory. `MaxValueLength`,
   `MaxTokenLength`, and `MaxHeaderCount` keep that cost from growing out of control.
-- **It withstands hostile input.** Rejecting a malformed token costs less than decoding a valid one,
-  so sending many of them is no way to overload the service.
+- **It withstands hostile input.** Tokens that are too long are ignored without being decoded, and
+  rejecting a malformed one takes a few tens of microseconds at most.
 - **It can be skipped where it is not needed.** `PathExclusions` skips extraction for paths such as
   health checks and metrics, and each decoding step can be turned off on its own.
 

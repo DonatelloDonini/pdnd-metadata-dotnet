@@ -117,8 +117,7 @@ public class PdndVoucherClaimsExtractorTests
         var act = () => PdndVoucherClaimsExtractor.Extract(md, jwt);
 
         act.Should().NotThrow();
-        md.GetFirstValue(PdndMetadataKeys.PdndVoucherAlg).Should().Be("RS256");
-        md.GetFirstValue(PdndMetadataKeys.PdndVoucherPurposeId).Should().BeNull();
+        md.Snapshot().Should().BeEmpty("a token is read as a unit");
     }
 
     [Fact]

@@ -227,4 +227,37 @@ public sealed class PdndInstrumentationCounterTests
 
         ForPurpose(capture, purpose).Should().BeEmpty();
     }
+
+    [Fact]
+    public void Record_PrefersTheCamelCaseClientId_WhenBothArePresent()
+    {
+        using var capture = new CounterCapture();
+        var purpose = "purpose-" + Guid.NewGuid();
+        var metadata = Voucher("org", purpose, "underscore");
+        metadata.Add(PdndMetadataKeys.PdndVoucherClientId, "camel-case", PdndMetadataSource.Claims);
+
+        PdndInstrumentation.Record(metadata, new PdndDiagnosticsOptions());
+
+        ForPurpose(capture, purpose).Should().ContainSingle()
+            .Which[PdndMetadataKeys.PdndVoucherClientId].Should().Be("camel-case");
+    }
+
+    [Fact]
+    public void TheCounter_IsPublishedUnderItsDocumentedNameAndUnit()
+    {
+        Instrument? counter = null;
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, _) =>
+        {
+            if (instrument.Meter.Name == "Pdnd.Metadata")
+                counter = instrument;
+        };
+        listener.Start();
+
+        PdndInstrumentation.Record(new PdndCallerMetadata(), new PdndDiagnosticsOptions());
+
+        counter.Should().NotBeNull();
+        counter!.Name.Should().Be("pdnd.requests");
+        counter.Unit.Should().Be("{request}");
+    }
 }

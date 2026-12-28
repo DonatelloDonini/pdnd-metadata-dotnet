@@ -69,4 +69,35 @@ public sealed class ValueBoundTests
 
         path.Should().Be("aaa");
     }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(-1, false)]
+    public void ATokenIsRead_UpToAndIncludingMaxTokenLength(int margin, bool expected)
+    {
+        var token = Base64UrlTestHelper.Jwt("{\"alg\":\"RS256\"}", "{\"htm\":\"POST\"}", "sig");
+
+        var md = new DefaultPdndMetadataExtractor().Extract(
+            Context(new PdndRequestHeader("DPoP", new[] { token })),
+            new PdndMetadataOptions { MaxTokenLength = token.Length + margin });
+
+        (md.GetFirstValue(PdndMetadataKeys.PdndDpopHtm) is not null).Should().Be(expected);
+    }
+
+    [Fact]
+    public void EachToken_ContributesItsClaimsOnce()
+    {
+        var token = Base64UrlTestHelper.Jwt("{\"alg\":\"RS256\"}", "{\"jti\":\"id-1\"}", "sig");
+
+        var md = new DefaultPdndMetadataExtractor().Extract(
+            Context(
+                new PdndRequestHeader("Authorization", new[] { "Bearer " + token }),
+                new PdndRequestHeader("Agid-JWT-TrackingEvidence", new[] { token }),
+                new PdndRequestHeader("DPoP", new[] { token }),
+                new PdndRequestHeader("Agid-JWT-Signature", new[] { token })),
+            new PdndMetadataOptions());
+
+        md.Snapshot().Where(entry => entry.Key.StartsWith("pdnd.")).Should().HaveCount(8)
+            .And.OnlyContain(entry => entry.Value.Count == 1);
+    }
 }

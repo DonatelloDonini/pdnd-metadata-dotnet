@@ -280,12 +280,13 @@
       "description": "Four-segment token is neither JWS nor JWE and must be rejected.",
       "request": {
         "headers": {
-          "Agid-JWT-Signature": "aaaa.bbbb.cccc.dddd"
+          "Agid-JWT-Signature": "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJhdHRhY2tlciJ9.sig.extra"
         }
       },
       "expect": {
         "__absent__": [
-          "pdnd.signature.alg"
+          "pdnd.signature.alg",
+          "pdnd.signature.iss"
         ]
       }
     },
@@ -295,12 +296,13 @@
       "description": "Non-Base64Url characters must not decode.",
       "request": {
         "headers": {
-          "Agid-JWT-Signature": "eyJhbGciOiJSUzI1NiJ9.ab+cd/ef.sig"
+          "Agid-JWT-Signature": "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJhYj4+Pj8/PyJ9.sig"
         }
       },
       "expect": {
         "__absent__": [
-          "pdnd.signature.alg"
+          "pdnd.signature.alg",
+          "pdnd.signature.iss"
         ]
       },
       "notes": "Convert.FromBase64String tolerates standard-Base64 characters, so a naive implementation accepts this."
@@ -311,12 +313,13 @@
       "description": "Invalid UTF-8 in a decoded segment must be rejected, not replaced.",
       "request": {
         "headers": {
-          "Agid-JWT-Signature": "wyg.e30.sig"
+          "Agid-JWT-Signature": "eyJhbGciOiJSU8MoMjU2In0.eyJpc3MiOiJhdHRhY2tlciJ9.sig"
         }
       },
       "expect": {
         "__absent__": [
-          "pdnd.signature.alg"
+          "pdnd.signature.alg",
+          "pdnd.signature.iss"
         ]
       },
       "notes": "A lenient UTF-8 decoder substitutes U+FFFD and produces a mangled string instead of failing here."
@@ -327,7 +330,7 @@
       "description": "Well-formed Base64Url that is not JSON must not throw.",
       "request": {
         "headers": {
-          "Agid-JWT-Signature": "bm90LWpzb24.YWxzby1ub3QtanNvbg.sig"
+          "Agid-JWT-Signature": "eyJhbGciOiJSUzI1NiJ9.bm90LWpzb24.sig"
         }
       },
       "expect": {

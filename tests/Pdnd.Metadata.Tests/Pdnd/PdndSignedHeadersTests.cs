@@ -206,4 +206,52 @@ public sealed class PdndSignedHeadersTests
 
         md.Snapshot().Keys.Should().NotContain(k => k.Length > 300);
     }
+
+    [Theory]
+    [InlineData("authorization")]
+    [InlineData("proxy-authorization")]
+    [InlineData("cookie")]
+    [InlineData("set-cookie")]
+    public void SignedCredentialHeaders_AreWithheld_EvenWithAnEmptyDenyList(string name)
+    {
+        var options = new PdndMetadataOptions();
+        options.HeaderDenyList.Clear();
+
+        var md = ExtractSigned("[{\"" + name + "\":\"secret-credential\"}]", options);
+
+        md.GetFirstValue(PdndMetadataKeys.PdndSignatureSignedHeaders).Should().Be(name);
+        md.Snapshot().Values.SelectMany(items => items).Should().NotContain(i => i.Value == "secret-credential");
+    }
+
+    [Theory]
+    [InlineData(256, true)]
+    [InlineData(257, false)]
+    public void ASignedHeaderName_BecomesAKey_UpTo256Characters(int length, bool expected)
+    {
+        var name = new string('x', length);
+
+        var md = ExtractSigned("[{\"" + name + "\":\"value\"}]", new PdndMetadataOptions());
+
+        (md.GetFirstValue(PdndMetadataKeys.PdndSignatureSignedHeaderPrefix + name) == "value").Should().Be(expected);
+    }
+
+    [Fact]
+    public void SignedHeaderNames_InAnArrayOfStrings_AreTrimmed()
+    {
+        ExtractSigned("[\" Digest \",\"Content-Type\"]", new PdndMetadataOptions())
+            .GetFirstValue(PdndMetadataKeys.PdndSignatureSignedHeaders).Should().Be("digest, content-type");
+    }
+
+    private static PdndCallerMetadata ExtractSigned(string signedHeaders, PdndMetadataOptions options)
+        => new DefaultPdndMetadataExtractor().Extract(new PdndRequestContext
+        {
+            Method = "POST",
+            Headers = new[]
+            {
+                new PdndRequestHeader("Agid-JWT-Signature", new[]
+                {
+                    Base64UrlTestHelper.Jwt("{\"alg\":\"RS256\"}", "{\"signed_headers\":" + signedHeaders + "}", "sig")
+                })
+            }
+        }, options);
 }

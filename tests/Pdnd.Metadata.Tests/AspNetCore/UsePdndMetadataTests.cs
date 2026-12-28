@@ -138,4 +138,23 @@ public sealed class UsePdndMetadataTests
         snapshot.Snapshot().Should().BeEmpty("nothing must be extracted under configuration that was not applied");
         logger.Entries.Select(e => e.Level).Should().Contain(LogLevel.Warning);
     }
+
+    [Fact]
+    public async Task UsePdndMetadata_WithoutAddPdndMetadata_WarnsOnce()
+    {
+        var logger = new RecordingLogger<PdndMetadataMiddleware>();
+        var services = new ServiceCollection();
+        services.AddSingleton<ILoggerFactory>(new SingleLoggerFactory(logger));
+        using var provider = services.BuildServiceProvider();
+
+        var app = new ApplicationBuilder(provider);
+        app.UsePdndMetadata();
+        app.Run(_ => Task.CompletedTask);
+        var pipeline = app.Build();
+
+        for (var i = 0; i < 3; i++)
+            await pipeline(new DefaultHttpContext { RequestServices = provider });
+
+        logger.Entries.Should().ContainSingle().Which.Level.Should().Be(LogLevel.Warning);
+    }
 }

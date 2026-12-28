@@ -251,8 +251,8 @@ all'applicazione che la usa.
 - **Costa poco.** Per una richiesta PDND completa di voucher, prova DPoP, tracking evidence, firma e
   digest servono poche decine di microsecondi e poche decine di KB di memoria. `MaxValueLength`,
   `MaxTokenLength` e `MaxHeaderCount` impediscono che il costo cresca senza controllo.
-- **Resiste agli input malevoli.** Scartare un token malformato costa meno che decodificarne uno
-  valido, quindi inviarne molti non serve a sovraccaricare il servizio.
+- **Resiste agli input malevoli.** I token troppo lunghi vengono ignorati senza decodificarli e
+  scartarne uno malformato richiede al massimo qualche decina di microsecondi.
 - **Si può escludere dove non serve.** `PathExclusions` salta l'estrazione per percorsi come health
   check e metriche, e ogni decodifica si può disattivare singolarmente.
 

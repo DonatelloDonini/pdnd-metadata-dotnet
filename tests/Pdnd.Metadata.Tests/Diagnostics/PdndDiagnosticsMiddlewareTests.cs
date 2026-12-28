@@ -142,4 +142,25 @@ public sealed class PdndDiagnosticsMiddlewareTests
 
         act.Should().NotThrow();
     }
+
+    [Fact]
+    public void Record_PromotesExactlyTheDocumentedTags()
+    {
+        // Every known key is present; only the ones below may become tags.
+        var metadata = new PdndCallerMetadata();
+        foreach (var field in typeof(PdndMetadataKeys).GetFields())
+            metadata.Add((string)field.GetRawConstantValue()!, "value", PdndMetadataSource.Derived);
+
+        using var activity = new Activity("request").Start();
+
+        PdndInstrumentation.Record(metadata, new PdndDiagnosticsOptions());
+
+        activity.Tags.Select(tag => tag.Key).Should().BeEquivalentTo(
+            "pdnd.voucher.iss", "pdnd.voucher.sub", "pdnd.voucher.purposeId", "pdnd.voucher.clientId",
+            "pdnd.voucher.client_id", "pdnd.voucher.consumerId", "pdnd.voucher.organizationId",
+            "pdnd.voucher.eserviceId", "pdnd.voucher.descriptorId", "pdnd.voucher.interactionId",
+            "pdnd.voucher.scope", "pdnd.voucher.jti", "pdnd.trackingEvidence.jti", "pdnd.signature.kid",
+            "pdnd.signature.signed_headers", "pdnd.dpop.htm", "pdnd.digest.alg", "pdnd.content_digest.alg",
+            "metadata.truncated");
+    }
 }

@@ -13,8 +13,9 @@ namespace Pdnd.Metadata.Extraction.Pdnd;
 internal static class TokenClaims
 {
     /// <summary>
-    /// Parses the JOSE header and then the payload, passing each root element to its reader.
-    /// Never throws: whatever was read before a failure is kept.
+    /// Parses the JOSE header and the payload, then passes each root element to its reader.
+    /// Never throws. A token is read as a unit: unless both parts are JSON objects nothing is
+    /// added, because header claims alone would suggest that a well-formed token arrived.
     /// </summary>
     internal static void Read(
         PdndCallerMetadata metadata,
@@ -24,11 +25,17 @@ internal static class TokenClaims
     {
         try
         {
-            using (var header = JsonDocument.Parse(token.HeaderJson))
-                readHeader(metadata, header.RootElement);
+            using var header = JsonDocument.Parse(token.HeaderJson);
+            using var payload = JsonDocument.Parse(token.PayloadJson);
 
-            using (var payload = JsonDocument.Parse(token.PayloadJson))
-                readPayload(metadata, payload.RootElement);
+            if (header.RootElement.ValueKind != JsonValueKind.Object ||
+                payload.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return;
+            }
+
+            readHeader(metadata, header.RootElement);
+            readPayload(metadata, payload.RootElement);
         }
         catch
         {
