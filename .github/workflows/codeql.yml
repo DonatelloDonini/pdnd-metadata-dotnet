@@ -1,10 +1,12 @@
 name: CodeQL
 
 on:
+  # main is the release branch, develop the integration branch: both are gated, on push and
+  # on pull requests targeting them.
   push:
-    branches: [ main ]
+    branches: [ main, develop ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, develop ]
   schedule:
     # Weekly, so that new CodeQL queries run against code that has not changed.
     - cron: "27 4 * * 1"

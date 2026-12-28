@@ -28,7 +28,7 @@
     <!-- Fails the pack when the public API breaks binary compatibility with the last published
          release. Raise the baseline after each release. -->
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>2.0.0</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>2.1.0</PackageValidationBaselineVersion>
 
     <!-- Build quality -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

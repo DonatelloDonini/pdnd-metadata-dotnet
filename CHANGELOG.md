@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   conflict with documented design decisions: `cs/catch-of-all-exceptions` (fail-soft behaviour)
   and `cs/linq/missed-where` / `cs/linq/missed-select` (allocation-free per-request loops). No
   security query is excluded.
+- CI and CodeQL also run on push and pull requests to `develop`, and Dependabot opens its version
+  updates against it.
+- The package validation baseline is raised to the published 2.1.0.
 
 ## [2.1.0]
 

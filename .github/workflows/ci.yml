@@ -1,10 +1,12 @@
 name: CI
 
 on:
+  # main is the release branch, develop the integration branch: both are gated, on push and
+  # on pull requests targeting them.
   push:
-    branches: [ main ]
+    branches: [ main, develop ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, develop ]
 
 permissions:
   contents: read
