@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0]
+
+Adds the claims of PDND asynchronous exchanges and the options that leave the URL out of the
+metadata. No public API is removed or changed, and the defaults stay the same.
+
 ### Added
 
 - `pdnd.voucher.interactionId`, `pdnd.voucher.scope`, and `pdnd.voucher.urlCallback`, the claims of

@@ -37,7 +37,7 @@
       "pdnd.metadata.aspnetcore": {
         "type": "Project",
         "dependencies": {
-          "Pdnd.Metadata": "[2.1.0, )"
+          "Pdnd.Metadata": "[2.2.0, )"
         }
       }
     },
@@ -77,7 +77,7 @@
       "pdnd.metadata.aspnetcore": {
         "type": "Project",
         "dependencies": {
-          "Pdnd.Metadata": "[2.1.0, )"
+          "Pdnd.Metadata": "[2.2.0, )"
         }
       }
     }

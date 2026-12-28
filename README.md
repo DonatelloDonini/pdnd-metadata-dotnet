@@ -409,6 +409,10 @@ disattivato per impostazione predefinita, e il metodo `Snapshot()` sostituisce l
 `pdnd.voucher.consumerId` invece che da `pdnd.voucher.organizationId`, un claim che i voucher
 attuali non contengono. Se hai dashboard basate sul vecchio nome, vanno aggiornate.
 
+**Dalla 2.1.0 alla 2.2.0.** Nessuna modifica incompatibile alle API e valori predefiniti invariati. Se il payload di un
+token non è leggibile, non vengono più prodotte nemmeno le chiavi ricavate dal suo header, come
+`pdnd.voucher.alg`.
+
 Tutti i dettagli sono nel [changelog](CHANGELOG.md).
 
 ## Riferimenti normativi

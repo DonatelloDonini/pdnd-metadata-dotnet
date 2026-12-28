@@ -404,6 +404,9 @@ the `Snapshot()` method replaces the `Items` property, which stays available as 
 `pdnd.voucher.consumerId` instead of `pdnd.voucher.organizationId`, a claim that current vouchers do
 not contain. Dashboards that use the old name must be updated.
 
+**From 2.1.0 to 2.2.0.** No breaking API change, and the defaults stay the same. When the payload of a token cannot be
+read, the keys taken from its header, such as `pdnd.voucher.alg`, are no longer produced either.
+
 Details are in the [changelog](CHANGELOG.md).
 
 ## Regulatory references
