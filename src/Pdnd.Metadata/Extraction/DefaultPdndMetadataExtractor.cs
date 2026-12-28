@@ -272,16 +272,26 @@ public sealed class DefaultPdndMetadataExtractor : IPdndMetadataExtractor
         if (string.IsNullOrWhiteSpace(name) || options.HeaderDenyList.Contains(name))
             return false;
 
-        // Signed blobs have their own switches, which apply even when every header is captured.
-        if ((PdndHeaderNames.IsTrackingEvidenceHeader(name) && !options.CaptureRawTrackingEvidenceHeader) ||
-            (PdndHeaderNames.IsDpopHeader(name) && !options.CaptureRawDpopHeader) ||
-            (PdndHeaderNames.IsDigestHeader(name) && !options.CaptureRawDigestHeader) ||
-            (PdndHeaderNames.IsSignatureHeader(name) && !options.CaptureRawSignatureHeader))
-        {
-            return false;
-        }
+        return IsRawCaptureEnabled(name, options)
+            && (options.CaptureAllHeaders || options.HeaderAllowList.Contains(name));
+    }
 
-        return options.CaptureAllHeaders || options.HeaderAllowList.Contains(name);
+    /// <summary>
+    /// The PDND headers have their own switches, which apply even when every header is captured.
+    /// Any other header has none, so it is never held back here.
+    /// </summary>
+    private static bool IsRawCaptureEnabled(string name, PdndMetadataOptions options)
+    {
+        if (PdndHeaderNames.IsTrackingEvidenceHeader(name))
+            return options.CaptureRawTrackingEvidenceHeader;
+
+        if (PdndHeaderNames.IsDpopHeader(name))
+            return options.CaptureRawDpopHeader;
+
+        if (PdndHeaderNames.IsDigestHeader(name))
+            return options.CaptureRawDigestHeader;
+
+        return !PdndHeaderNames.IsSignatureHeader(name) || options.CaptureRawSignatureHeader;
     }
 
     /// <summary>
