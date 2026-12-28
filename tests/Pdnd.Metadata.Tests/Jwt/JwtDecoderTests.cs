@@ -1,5 +1,5 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using AwesomeAssertions;
 using Pdnd.Metadata.Extraction.Jwt;
 using Pdnd.Metadata.Tests.TestHelpers;
@@ -101,5 +101,27 @@ public class JwtDecoderTests
         var token = $"{header}..{payload}";
 
         JwtDecoder.TryDecode(token, out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void TryDecode_DecodesTokensLargerThanTheStackBuffer()
+    {
+        // A payload well above 1024 characters takes the pooled-buffer path.
+        var big = new string('x', 5000);
+        var token = Base64UrlTestHelper.Jwt("{\"alg\":\"RS256\"}", "{\"jti\":\"" + big + "\"}", "sig");
+
+        JwtDecoder.TryDecode(token, out var parts).Should().BeTrue();
+        parts!.PayloadJson.Should().Contain(big);
+    }
+
+    [Theory]
+    [InlineData("e30.e30xx")]       // payload length 4n+1 cannot be Base64
+    [InlineData("e30.e3+0")]        // standard Base64 character
+    [InlineData("e30.e3 0")]        // whitespace, tolerated by Convert but not by Base64Url
+    [InlineData("e30.wyg")]         // decodes to 0xC3 0x28: invalid UTF-8
+    public void TryDecode_RejectsMalformedSegments(string token)
+    {
+        JwtDecoder.TryDecode(token, out var parts).Should().BeFalse();
+        parts.Should().BeNull();
     }
 }

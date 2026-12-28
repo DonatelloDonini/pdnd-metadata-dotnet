@@ -1,5 +1,7 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
+using System.Diagnostics.CodeAnalysis;
+
 namespace Pdnd.Metadata.Extraction.Pdnd;
 
 /// <summary>
@@ -16,7 +18,7 @@ public static class PdndAuthorization
     /// <param name="authorizationHeader">Authorization header value.</param>
     /// <param name="token">Extracted token if present.</param>
     /// <returns><c>true</c> if a Bearer token is found; otherwise <c>false</c>.</returns>
-    public static bool TryGetBearerToken(string? authorizationHeader, out string? token)
+    public static bool TryGetBearerToken(string? authorizationHeader, [NotNullWhen(true)] out string? token)
         => TryGetToken(authorizationHeader, BearerScheme, out token);
 
     /// <summary>
@@ -27,34 +29,31 @@ public static class PdndAuthorization
     /// <param name="authorizationHeader">Authorization header value.</param>
     /// <param name="token">Extracted token if present.</param>
     /// <returns><c>true</c> if a voucher token is found; otherwise <c>false</c>.</returns>
-    public static bool TryGetVoucherToken(string? authorizationHeader, out string? token)
+    public static bool TryGetVoucherToken(string? authorizationHeader, [NotNullWhen(true)] out string? token)
         => TryGetToken(authorizationHeader, BearerScheme, out token)
            || TryGetToken(authorizationHeader, DpopScheme, out token);
 
-    private static bool TryGetToken(string? authorizationHeader, string scheme, out string? token)
+    private static bool TryGetToken(string? authorizationHeader, string scheme, [NotNullWhen(true)] out string? token)
     {
         token = null;
 
         if (string.IsNullOrWhiteSpace(authorizationHeader))
             return false;
 
-        // No leading trim: TryGetBearerToken keeps exactly its 2.0.0 contract, under which
-        // " Bearer abc" is not a Bearer token. HTTP servers strip that whitespace already.
-        var value = authorizationHeader;
-
-        // The scheme must be followed by at least one space: "Bearerabc" is not a Bearer token.
-        if (value.Length <= scheme.Length ||
-            !value.StartsWith(scheme, StringComparison.OrdinalIgnoreCase) ||
-            value[scheme.Length] != ' ')
+        // The value must start with the scheme and a space: neither " Bearer abc" nor "Bearerabc"
+        // is a Bearer token. HTTP servers already strip the whitespace around header values.
+        if (authorizationHeader.Length <= scheme.Length ||
+            !authorizationHeader.StartsWith(scheme, StringComparison.OrdinalIgnoreCase) ||
+            authorizationHeader[scheme.Length] != ' ')
         {
             return false;
         }
 
-        var t = value.Substring(scheme.Length + 1).Trim();
-        if (string.IsNullOrWhiteSpace(t))
+        var candidate = authorizationHeader.Substring(scheme.Length + 1).Trim();
+        if (candidate.Length == 0)
             return false;
 
-        token = t;
+        token = candidate;
         return true;
     }
 }

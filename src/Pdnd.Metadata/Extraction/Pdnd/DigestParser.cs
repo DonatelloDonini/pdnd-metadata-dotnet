@@ -1,5 +1,7 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
+using System.Diagnostics.CodeAnalysis;
+
 namespace Pdnd.Metadata.Extraction.Pdnd;
 
 /// <summary>
@@ -15,7 +17,8 @@ public static class DigestParser
     /// <param name="algorithm">Parsed algorithm (e.g., SHA-256).</param>
     /// <param name="value">Parsed digest value (base64 or opaque string).</param>
     /// <returns><c>true</c> if a digest pair is parsed; otherwise <c>false</c>.</returns>
-    public static bool TryParseDigestHeader(string digestHeader, out string? algorithm, out string? value)
+    public static bool TryParseDigestHeader(
+        string? digestHeader, [NotNullWhen(true)] out string? algorithm, [NotNullWhen(true)] out string? value)
     {
         algorithm = null;
         value = null;
@@ -59,7 +62,8 @@ public static class DigestParser
     /// <param name="algorithm">Parsed algorithm (e.g., sha-256).</param>
     /// <param name="value">Parsed digest value (base64).</param>
     /// <returns><c>true</c> if a digest pair is parsed; otherwise <c>false</c>.</returns>
-    public static bool TryParseContentDigestHeader(string contentDigestHeader, out string? algorithm, out string? value)
+    public static bool TryParseContentDigestHeader(
+        string? contentDigestHeader, [NotNullWhen(true)] out string? algorithm, [NotNullWhen(true)] out string? value)
     {
         algorithm = null;
         value = null;

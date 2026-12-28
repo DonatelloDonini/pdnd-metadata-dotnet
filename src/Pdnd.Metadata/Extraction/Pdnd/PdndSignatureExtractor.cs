@@ -1,5 +1,5 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System.Text.Json;
 using Pdnd.Metadata.Extraction.Jwt;
 using Pdnd.Metadata.Models;
@@ -24,12 +24,65 @@ public static class PdndSignatureExtractor
 
     private const int MaxSignedHeaderNameLength = 256;
 
+    /// <summary>
+    /// Extracts header fields (alg/kid/typ) and selected payload claims if present.
+    /// This method is fail-soft and never throws.
+    /// </summary>
+    /// <param name="metadata">Target metadata snapshot.</param>
+    /// <param name="token">Decoded token parts.</param>
+    public static void Extract(PdndCallerMetadata metadata, JwtParts token)
+        => TokenClaims.Read(metadata, token, ReadHeader, ReadPayload);
+
+    private static void ReadHeader(PdndCallerMetadata metadata, JsonElement header)
+        => TokenClaims.AddJoseHeader(
+            metadata, header, PdndMetadataKeys.PdndSignatureAlg, PdndMetadataKeys.PdndSignatureKid, PdndMetadataKeys.PdndSignatureTyp);
+
+    private static void ReadPayload(PdndCallerMetadata metadata, JsonElement payload)
+    {
+        TokenClaims.Add(metadata, payload, "iss", PdndMetadataKeys.PdndSignatureIss);
+        TokenClaims.Add(metadata, payload, "sub", PdndMetadataKeys.PdndSignatureSub);
+        TokenClaims.Add(metadata, payload, "jti", PdndMetadataKeys.PdndSignatureJti);
+        TokenClaims.AddAudience(metadata, payload, PdndMetadataKeys.PdndSignatureAud);
+        TokenClaims.Add(metadata, payload, "iat", PdndMetadataKeys.PdndSignatureIat);
+        TokenClaims.Add(metadata, payload, "exp", PdndMetadataKeys.PdndSignatureExp);
+
+        if (JwtJsonReader.TryReadSignedHeaders(payload, out var signedHeaders))
+            AddSignedHeaders(metadata, signedHeaders);
+    }
+
+    private static void AddSignedHeaders(
+        PdndCallerMetadata metadata, IReadOnlyList<KeyValuePair<string, string>> signedHeaders)
+    {
+        // Every name is listed, including those whose value is withheld below.
+        metadata.Add(
+            PdndMetadataKeys.PdndSignatureSignedHeaders,
+            string.Join(", ", signedHeaders.Select(header => header.Key)),
+            PdndMetadataSource.Claims);
+
+        foreach (var (name, value) in signedHeaders)
+        {
+            if (value.Length > 0 && CanStoreValueOf(name))
+                metadata.Add(PdndMetadataKeys.PdndSignatureSignedHeaderPrefix + name, value, PdndMetadataSource.Claims);
+        }
+    }
+
+    /// <summary>
+    /// Whether the value of a signed header may be stored under a key made from its name.
+    /// </summary>
+    /// <remarks>
+    /// A client may sign its Authorization header, whose value is then the voucher itself and
+    /// must never be stored. A name that is not a header token (zero-width or other invisible
+    /// characters included) was never on the wire and could disguise such a header; an overlong
+    /// one would only make an unbounded key.
+    /// </remarks>
+    private static bool CanStoreValueOf(string name)
+        => !CredentialHeaders.Contains(name)
+           && name.Length <= MaxSignedHeaderNameLength
+           && IsHeaderNameToken(name);
+
     /// <summary>RFC 9110 §5.6.2: a header name is a non-empty sequence of tchar.</summary>
     private static bool IsHeaderNameToken(string name)
     {
-        if (name.Length == 0)
-            return false;
-
         foreach (var c in name)
         {
             var isTchar = c is >= 'a' and <= 'z'
@@ -42,90 +95,6 @@ public static class PdndSignatureExtractor
                 return false;
         }
 
-        return true;
-    }
-
-    /// <summary>
-    /// Extracts header fields (alg/kid/typ) and selected payload claims if present.
-    /// This method is fail-soft and never throws.
-    /// </summary>
-    /// <param name="metadata">Target metadata snapshot.</param>
-    /// <param name="token">Decoded token parts.</param>
-    public static void Extract(PdndCallerMetadata metadata, JwtParts token)
-    {
-        try
-        {
-            using (var headerDoc = JsonDocument.Parse(token.HeaderJson))
-            {
-                var h = headerDoc.RootElement;
-
-                AddHeaderIfPresent(metadata, h, "alg", PdndMetadataKeys.PdndSignatureAlg);
-                AddHeaderIfPresent(metadata, h, "kid", PdndMetadataKeys.PdndSignatureKid);
-                AddHeaderIfPresent(metadata, h, "typ", PdndMetadataKeys.PdndSignatureTyp);
-            }
-
-            using (var payloadDoc = JsonDocument.Parse(token.PayloadJson))
-            {
-                var p = payloadDoc.RootElement;
-
-                AddPayloadIfPresent(metadata, p, "iss", PdndMetadataKeys.PdndSignatureIss);
-                AddPayloadIfPresent(metadata, p, "sub", PdndMetadataKeys.PdndSignatureSub);
-                AddPayloadIfPresent(metadata, p, "jti", PdndMetadataKeys.PdndSignatureJti);
-
-                if (JwtJsonReader.TryReadAudience(p, out var aud) && !string.IsNullOrWhiteSpace(aud))
-                    metadata.Add(PdndMetadataKeys.PdndSignatureAud, aud!, PdndMetadataSource.Claims);
-
-                AddPayloadIfPresent(metadata, p, "iat", PdndMetadataKeys.PdndSignatureIat);
-                AddPayloadIfPresent(metadata, p, "exp", PdndMetadataKeys.PdndSignatureExp);
-
-                if (JwtJsonReader.TryReadSignedHeaders(p, out var signedHeaders))
-                {
-                    metadata.Add(
-                        PdndMetadataKeys.PdndSignatureSignedHeaders,
-                        string.Join(", ", signedHeaders.Select(h => h.Key)),
-                        PdndMetadataSource.Claims);
-
-                    foreach (var header in signedHeaders)
-                    {
-                        if (string.IsNullOrEmpty(header.Value))
-                            continue;
-
-                        // A client may sign its Authorization header. Its value is then the
-                        // voucher itself, which must never be stored. The name stays in the
-                        // signed_headers list; only the value is withheld.
-                        if (CredentialHeaders.Contains(header.Key))
-                            continue;
-
-                        // The name becomes part of a key. Real header names are short tokens of
-                        // RFC 9110 tchar; anything else (zero-width or other invisible characters
-                        // included) is not a header that could have been on the wire, and could
-                        // otherwise disguise a credential header from the check above.
-                        if (header.Key.Length > MaxSignedHeaderNameLength || !IsHeaderNameToken(header.Key))
-                            continue;
-
-                        metadata.Add(
-                            PdndMetadataKeys.PdndSignatureSignedHeaderPrefix + header.Key,
-                            header.Value,
-                            PdndMetadataSource.Claims);
-                    }
-                }
-            }
-        }
-        catch
-        {
-            // Fail-soft
-        }
-    }
-
-    private static void AddHeaderIfPresent(PdndCallerMetadata md, JsonElement root, string name, string key)
-    {
-        if (JwtJsonReader.TryReadString(root, name, out var value) && !string.IsNullOrWhiteSpace(value))
-            md.Add(key, value!, PdndMetadataSource.Header);
-    }
-
-    private static void AddPayloadIfPresent(PdndCallerMetadata md, JsonElement root, string name, string key)
-    {
-        if (JwtJsonReader.TryReadString(root, name, out var value) && !string.IsNullOrWhiteSpace(value))
-            md.Add(key, value!, PdndMetadataSource.Claims);
+        return name.Length > 0;
     }
 }

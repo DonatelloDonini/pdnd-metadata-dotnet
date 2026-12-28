@@ -1,6 +1,7 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Unicode;
 
@@ -20,7 +21,7 @@ public static class JwtDecoder
     /// <param name="token">The token string.</param>
     /// <param name="parts">Decoded token parts if successful.</param>
     /// <returns><c>true</c> if decoding succeeds; otherwise <c>false</c>.</returns>
-    public static bool TryDecode(string token, out JwtParts? parts)
+    public static bool TryDecode(string token, [NotNullWhen(true)] out JwtParts? parts)
     {
         parts = null;
 
@@ -74,10 +75,8 @@ public static class JwtDecoder
     /// Base64Url or not valid UTF-8.
     /// </summary>
     /// <remarks>
-    /// Exception-free by design. The previous implementation relied on FormatException and
-    /// DecoderFallbackException to reject bad input, which made malformed tokens, the input an
-    /// attacker controls, the expensive path. Decoding also used to translate the alphabet through
-    /// two string replacements and a padded copy before converting.
+    /// Exception-free by design: malformed tokens are the input an attacker controls, so
+    /// rejecting one must not cost more than decoding a valid one.
     /// </remarks>
     private static bool TryBase64UrlDecodeToUtf8(string base64Url, out string utf8)
     {

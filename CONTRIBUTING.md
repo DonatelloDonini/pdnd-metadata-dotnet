@@ -54,6 +54,7 @@ Every project has a `packages.lock.json`, and CI restores in locked mode. When y
 
 ### Code Style
 
+- Run `dotnet format Pdnd.Metadata.slnx` before committing. CI rejects unformatted code.
 - Use `sealed` for classes that are not designed for inheritance.
 - Prefer `record` types for immutable data.
 - Enable nullable reference types.

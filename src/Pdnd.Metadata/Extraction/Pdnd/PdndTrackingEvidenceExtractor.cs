@@ -1,5 +1,5 @@
-﻿// (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
+// This code is licensed under MIT license (see LICENSE for details)
 using System.Text.Json;
 using Pdnd.Metadata.Extraction.Jwt;
 using Pdnd.Metadata.Models;
@@ -19,58 +19,29 @@ public static class PdndTrackingEvidenceExtractor
     /// <param name="metadata">Target metadata snapshot.</param>
     /// <param name="token">Decoded token parts.</param>
     public static void Extract(PdndCallerMetadata metadata, JwtParts token)
+        => TokenClaims.Read(metadata, token, ReadHeader, ReadPayload);
+
+    private static void ReadHeader(PdndCallerMetadata metadata, JsonElement header)
+        => TokenClaims.AddJoseHeader(
+            metadata, header, PdndMetadataKeys.PdndTrackingAlg, PdndMetadataKeys.PdndTrackingKid, PdndMetadataKeys.PdndTrackingTyp);
+
+    private static void ReadPayload(PdndCallerMetadata metadata, JsonElement payload)
     {
-        try
-        {
-            using (var headerDoc = JsonDocument.Parse(token.HeaderJson))
-            {
-                var h = headerDoc.RootElement;
+        TokenClaims.Add(metadata, payload, "iss", PdndMetadataKeys.PdndTrackingIss);
+        TokenClaims.Add(metadata, payload, "sub", PdndMetadataKeys.PdndTrackingSub);
+        TokenClaims.Add(metadata, payload, "jti", PdndMetadataKeys.PdndTrackingJti);
+        TokenClaims.AddAudience(metadata, payload, PdndMetadataKeys.PdndTrackingAud);
+        TokenClaims.Add(metadata, payload, "iat", PdndMetadataKeys.PdndTrackingIat);
+        TokenClaims.Add(metadata, payload, "nbf", PdndMetadataKeys.PdndTrackingNbf);
+        TokenClaims.Add(metadata, payload, "exp", PdndMetadataKeys.PdndTrackingExp);
 
-                AddHeaderIfPresent(metadata, h, "alg", PdndMetadataKeys.PdndTrackingAlg);
-                AddHeaderIfPresent(metadata, h, "kid", PdndMetadataKeys.PdndTrackingKid);
-                AddHeaderIfPresent(metadata, h, "typ", PdndMetadataKeys.PdndTrackingTyp);
-            }
-
-            using (var payloadDoc = JsonDocument.Parse(token.PayloadJson))
-            {
-                var p = payloadDoc.RootElement;
-
-                AddPayloadIfPresent(metadata, p, "iss", PdndMetadataKeys.PdndTrackingIss);
-                AddPayloadIfPresent(metadata, p, "sub", PdndMetadataKeys.PdndTrackingSub);
-                AddPayloadIfPresent(metadata, p, "jti", PdndMetadataKeys.PdndTrackingJti);
-
-                if (JwtJsonReader.TryReadAudience(p, out var aud) && !string.IsNullOrWhiteSpace(aud))
-                    metadata.Add(PdndMetadataKeys.PdndTrackingAud, aud!, PdndMetadataSource.Claims);
-
-                AddPayloadIfPresent(metadata, p, "iat", PdndMetadataKeys.PdndTrackingIat);
-                AddPayloadIfPresent(metadata, p, "nbf", PdndMetadataKeys.PdndTrackingNbf);
-                AddPayloadIfPresent(metadata, p, "exp", PdndMetadataKeys.PdndTrackingExp);
-
-                // AUDIT_REST_01/02 audit claims. The set is agreed between fruitore and
-                // erogatore: userID, userLocation and LoA are the ones the AgID guidelines
-                // suggest; purposeId and dnonce appear in published examples.
-                AddPayloadIfPresent(metadata, p, "userID", PdndMetadataKeys.PdndTrackingUserId);
-                AddPayloadIfPresent(metadata, p, "userLocation", PdndMetadataKeys.PdndTrackingUserLocation);
-                AddPayloadIfPresent(metadata, p, "LoA", PdndMetadataKeys.PdndTrackingLoA);
-                AddPayloadIfPresent(metadata, p, "purposeId", PdndMetadataKeys.PdndTrackingPurposeId);
-                AddPayloadIfPresent(metadata, p, "dnonce", PdndMetadataKeys.PdndTrackingDnonce);
-            }
-        }
-        catch
-        {
-            // Fail-soft
-        }
-    }
-
-    private static void AddHeaderIfPresent(PdndCallerMetadata md, JsonElement root, string name, string key)
-    {
-        if (JwtJsonReader.TryReadString(root, name, out var value) && !string.IsNullOrWhiteSpace(value))
-            md.Add(key, value!, PdndMetadataSource.Header);
-    }
-
-    private static void AddPayloadIfPresent(PdndCallerMetadata md, JsonElement root, string name, string key)
-    {
-        if (JwtJsonReader.TryReadString(root, name, out var value) && !string.IsNullOrWhiteSpace(value))
-            md.Add(key, value!, PdndMetadataSource.Claims);
+        // AUDIT_REST_01/02 audit claims. The set is agreed between fruitore and erogatore:
+        // userID, userLocation and LoA are the ones the AgID guidelines suggest; purposeId and
+        // dnonce appear in published examples.
+        TokenClaims.Add(metadata, payload, "userID", PdndMetadataKeys.PdndTrackingUserId);
+        TokenClaims.Add(metadata, payload, "userLocation", PdndMetadataKeys.PdndTrackingUserLocation);
+        TokenClaims.Add(metadata, payload, "LoA", PdndMetadataKeys.PdndTrackingLoA);
+        TokenClaims.Add(metadata, payload, "purposeId", PdndMetadataKeys.PdndTrackingPurposeId);
+        TokenClaims.Add(metadata, payload, "dnonce", PdndMetadataKeys.PdndTrackingDnonce);
     }
 }

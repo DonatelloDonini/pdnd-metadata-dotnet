@@ -48,6 +48,9 @@ jobs:
       - name: Restore
         run: dotnet restore Pdnd.Metadata.slnx --locked-mode
 
+      - name: Check formatting
+        run: dotnet format Pdnd.Metadata.slnx --no-restore --verify-no-changes
+
       - name: Build
         run: dotnet build Pdnd.Metadata.slnx --configuration Release --no-restore
 

@@ -1,5 +1,5 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 namespace Pdnd.Metadata.Options;
 
 /// <summary>
@@ -224,7 +224,7 @@ public sealed class PdndMetadataOptions
 
         for (var i = 0; i < PathExclusions.Count; i++)
         {
-            if (MatchesSegmentPrefix(path!, PathExclusions[i]))
+            if (MatchesSegmentPrefix(path, PathExclusions[i]))
                 return true;
         }
 
@@ -240,7 +240,7 @@ public sealed class PdndMetadataOptions
         if (string.IsNullOrEmpty(prefix))
             return false;
 
-        // "/" is the root and excludes every path, as it always has.
+        // "/" is the root and excludes every path.
         if (prefix == "/")
             return path.StartsWith('/');
 
@@ -248,7 +248,7 @@ public sealed class PdndMetadataOptions
         var trimmed = prefix.TrimEnd('/');
 
         // A prefix made only of slashes ("//") has no segment to match. Collapsing it to the
-        // root would silently exclude every request, so it keeps its literal 2.0.0 meaning.
+        // root would silently exclude every request, so it is compared literally.
         if (trimmed.Length == 0)
             return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
 

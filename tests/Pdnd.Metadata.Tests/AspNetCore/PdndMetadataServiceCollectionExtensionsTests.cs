@@ -1,5 +1,5 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
-// This code is licensed under MIT license (see LICENSE.txt for details)
+// This code is licensed under MIT license (see LICENSE for details)
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +8,7 @@ using Pdnd.Metadata.AspNetCore.Access;
 using Pdnd.Metadata.AspNetCore.Extensions;
 using Pdnd.Metadata.Extraction;
 using Pdnd.Metadata.Options;
+using Pdnd.Metadata.Tests.TestHelpers;
 
 namespace Pdnd.Metadata.Tests.AspNetCore;
 
@@ -98,5 +99,19 @@ public class PdndMetadataServiceCollectionExtensionsTests
 
         options.CaptureAllHeaders.Should().BeFalse();
         options.ParsePdndVoucherFromAuthorizationBearer.Should().BeTrue();
+    }
+
+    [Fact]
+    public void AddPdndMetadata_IsIdempotent_AndKeepsACustomExtractor()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IPdndMetadataExtractor, EmptyExtractor>();
+        services.AddPdndMetadata();
+        services.AddPdndMetadata();
+
+        services.Count(d => d.ServiceType == typeof(IPdndMetadataExtractor)).Should().Be(1);
+
+        using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<IPdndMetadataExtractor>().Should().BeOfType<EmptyExtractor>();
     }
 }

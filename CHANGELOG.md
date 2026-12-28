@@ -7,8 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Internal refactoring with no behavioural or public API change: the four token extractors share
+  one fail-soft reader, the forwarded chain has its own parser, and `UsePdndMetadata()` delegates
+  service resolution and throttled logging to dedicated types.
+- The `Try*` methods of `JwtDecoder`, `JwtJsonReader`, `PdndAuthorization`, and `DigestParser`
+  carry nullability annotations, so a successful call no longer needs the null-forgiving
+  operator. The two `DigestParser` methods declare that they accept `null`, as they already did.
+
 ### Infrastructure
 
+- `.gitattributes` enforces LF line endings, every C# file follows `.editorconfig`, and CI
+  verifies it with `dotnet format --verify-no-changes`.
+- Source headers name the licence file `LICENSE`, as it is actually called.
+- Tests are grouped by the behaviour they cover.
 - NuGet lock files (`packages.lock.json`) for every project, and `dotnet restore --locked-mode`
   in CI, CodeQL, and the publish workflow. This resolves the OpenSSF Scorecard
   Pinned-Dependencies finding on the unpinned restore: a dependency can no longer change between
