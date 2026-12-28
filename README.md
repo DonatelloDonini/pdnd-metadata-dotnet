@@ -12,14 +12,16 @@
 </p>
 
 <p align="center">
-  <a href="https://opensource.org/licenses/MIT"><img alt="Licenza MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square"></a>
-  <a href="https://github.com/italia/pdnd-metadata-dotnet/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/italia/pdnd-metadata-dotnet/ci.yml?branch=main&label=CI&style=flat-square"></a>
   <a href="https://www.nuget.org/packages/Pdnd.Metadata"><img alt="NuGet" src="https://img.shields.io/nuget/v/Pdnd.Metadata?style=flat-square"></a>
   <a href="https://www.nuget.org/packages/Pdnd.Metadata"><img alt="Download" src="https://img.shields.io/nuget/dt/Pdnd.Metadata?style=flat-square"></a>
-  <a href="https://github.com/italia/pdnd-metadata-dotnet/issues"><img alt="Issue" src="https://img.shields.io/github/issues/italia/pdnd-metadata-dotnet?style=flat-square"></a>
+  <a href="https://github.com/italia/pdnd-metadata-dotnet/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/italia/pdnd-metadata-dotnet/ci.yml?branch=main&label=CI&style=flat-square"></a>
   <a href="https://github.com/italia/pdnd-metadata-dotnet/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://img.shields.io/github/actions/workflow/status/italia/pdnd-metadata-dotnet/codeql.yml?branch=main&label=CodeQL&style=flat-square"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/italia/pdnd-metadata-dotnet"><img alt="OpenSSF Scorecard" src="https://img.shields.io/ossf-scorecard/github.com/italia/pdnd-metadata-dotnet?label=OpenSSF%20Scorecard&style=flat-square"></a>
-  <a href="README.EN.md"><img alt="English" src="https://img.shields.io/badge/lang-en-blue?style=flat-square"></a>
+  <a href="https://opensource.org/licenses/MIT"><img alt="Licenza MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <b>Italiano</b> · <a href="README.EN.md">English</a>
 </p>
 
 ---
@@ -33,6 +35,36 @@ Pdnd.Metadata lo fa al posto tuo e raccoglie il risultato in uno snapshot con ch
 stabili. I nomi sono definiti in una specifica separata: così due servizi della stessa
 amministrazione registrano la stessa informazione allo stesso modo.
 
+## In breve
+
+```csharp
+var md = accessor.Current;
+
+md.GetFirstValue(PdndMetadataKeys.PdndVoucherConsumerId);   // "69e2865e-..." ente fruitore
+md.GetFirstValue(PdndMetadataKeys.PdndVoucherPurposeId);    // "1b361d49-..." finalità
+md.GetFirstValue(PdndMetadataKeys.PdndVoucherEserviceId);   // "b8c6d7ad-..." e-service
+md.GetFirstValue(PdndMetadataKeys.CorrelationId);           // "b7c1..."
+```
+
+## Indice
+
+- [Dove si colloca](#dove-si-colloca)
+- [Cosa fa e cosa non fa](#cosa-fa-e-cosa-non-fa)
+- [Pacchetti](#pacchetti)
+- [Utilizzo](#utilizzo)
+- [Configurazione](#configurazione)
+- [Metadati estratti](#metadati-estratti)
+- [Sicurezza](#sicurezza)
+- [Prestazioni e robustezza](#prestazioni-e-robustezza)
+- [Osservabilità](#osservabilità)
+- [Specifica e vettori di conformità](#specifica-e-vettori-di-conformità)
+- [Compatibilità](#compatibilità)
+- [Riferimenti normativi](#riferimenti-normativi)
+- [Documentazione ufficiale PDND](#documentazione-ufficiale-pdnd)
+- [Contribuire](#contribuire)
+- [Supporto e segnalazioni](#supporto-e-segnalazioni)
+- [Licenza](#licenza)
+
 ## Dove si colloca
 
 <p align="center">
@@ -45,17 +77,6 @@ amministrazione registrano la stessa informazione allo stesso modo.
 Il middleware lavora all'interno del servizio erogatore, dopo il reverse proxy e l'autenticazione e
 prima dell'autorizzazione. Si limita a leggere: non decide se fidarsi del chiamante e non rifiuta
 mai una richiesta.
-
-## In breve
-
-```csharp
-var md = accessor.Current;
-
-md.GetFirstValue(PdndMetadataKeys.PdndVoucherConsumerId);   // "69e2865e-..." ente fruitore
-md.GetFirstValue(PdndMetadataKeys.PdndVoucherPurposeId);    // "1b361d49-..." finalità
-md.GetFirstValue(PdndMetadataKeys.PdndVoucherEserviceId);   // "b8c6d7ad-..." e-service
-md.GetFirstValue(PdndMetadataKeys.CorrelationId);           // "b7c1..."
-```
 
 ## Cosa fa e cosa non fa
 
@@ -96,6 +117,8 @@ dotnet add package Pdnd.Metadata.AspNetCore
 
 ## Utilizzo
 
+### Registrazione dei servizi
+
 Per prima cosa si registrano i servizi. Le impostazioni predefinite vanno bene nella maggior parte
 dei casi: vengono conservati solo gli header della allow list, che comprende già quelli di tracing e
 correlazione, `Forwarded` e `X-Forwarded-For`. Basta aggiungere quelli che servono in più.
@@ -110,6 +133,8 @@ builder.Services.AddPdndMetadata(options =>
 });
 ```
 
+### Middleware
+
 Poi si aggiunge il middleware, prima degli endpoint. Attenzione all'ordine in due casi:
 
 - deve stare dopo `UseAuthentication()`, altrimenti le chiavi `claim.*` restano vuote;
@@ -122,6 +147,8 @@ app.UseAuthentication();
 app.UsePdndMetadata();
 app.UseAuthorization();
 ```
+
+### Lettura dei metadati
 
 In un controller i metadati si leggono tramite l'accessor:
 
@@ -156,6 +183,55 @@ app.MapGet("/resource", (PdndCallerMetadataParameter pdnd) =>
 
 Per avere tutti i metadati insieme c'è `Snapshot()`. Ogni chiamata crea una copia completa, quindi
 conviene chiamarlo una volta sola e riutilizzare il risultato.
+
+Un'applicazione completa, con richieste pronte da inviare, si trova in
+[`samples/Pdnd.Metadata.SampleApi`](samples/Pdnd.Metadata.SampleApi).
+
+## Configurazione
+
+Le opzioni si impostano con `AddPdndMetadata()`, come nell'esempio [qui sopra](#registrazione-dei-servizi).
+
+### Header e percorsi
+
+| Opzione | Predefinito | Effetto |
+| --- | --- | --- |
+| `CaptureAllHeaders` | `false` | Conserva tutti gli header, tranne quelli della deny list |
+| `HeaderAllowList` | insieme minimo | Header conservati quando `CaptureAllHeaders` è disattivato |
+| `HeaderDenyList` | credenziali note | Header che non vengono mai conservati |
+| `PathExclusions` | vuoto | Percorsi esclusi dall'estrazione. Il confronto è per segmenti interi: `/health` non esclude `/healthcare` |
+
+### Limiti
+
+| Opzione | Predefinito | Effetto |
+| --- | --- | --- |
+| `MaxHeaderCount` | `64` | Numero massimo di header conservati |
+| `MaxHeaderValuesPerName` | `10` | Numero massimo di valori per lo stesso header |
+| `MaxValueLength` | `2048` | Lunghezza massima di un valore; i valori più lunghi vengono troncati |
+| `MaxTokenLength` | `16384` | Lunghezza massima di un token; quelli più lunghi vengono ignorati |
+
+### Dati conservati
+
+| Opzione | Predefinito | Effetto |
+| --- | --- | --- |
+| `CapturePath` | `true` | Registra `http.path` e `pdnd.dpop.htu`; da disattivare se il path contiene dati personali |
+| `CaptureQueryString` | `true` | Registra `http.query`; da disattivare se la query string contiene dati personali |
+| `CaptureRawTrackingEvidenceHeader`, `CaptureRawDpopHeader`, `CaptureRawSignatureHeader` | `false` | Conservano i token firmati originali; sconsigliate in produzione |
+| `CaptureRawDigestHeader` | `true` | Conserva `Digest` e `Content-Digest` originali, che non sono credenziali |
+
+### Decodifiche
+
+| Opzione | Predefinito | Effetto |
+| --- | --- | --- |
+| `Parse*`, `PromoteTracingHeaders`, `NormalizeForwardedHeaders` | `true` | Attivano le singole decodifiche, indipendenti l'una dall'altra |
+
+### Diagnostica
+
+Le opzioni di `Pdnd.Metadata.Diagnostics` si impostano con `AddPdndDiagnostics()`.
+
+| Opzione | Predefinito | Effetto |
+| --- | --- | --- |
+| `IncludeConsumerDimensions` | `true` | Suddivide il contatore per ente fruitore, finalità e client |
+| `MaxDistinctValuesPerDimension` | `100` | Numero massimo di valori diversi per dimensione; gli altri finiscono sotto `other` |
 
 ## Metadati estratti
 
@@ -323,31 +399,6 @@ Il gruppo più utile è `adversarial`, che raccoglie i casi in cui è facile sba
 quattro segmenti, caratteri Base64 al posto di Base64Url, sequenze UTF-8 non valide e token con
 `alg: none`.
 
-## Configurazione
-
-| Opzione | Predefinito | Effetto |
-| --- | --- | --- |
-| `CaptureAllHeaders` | `false` | Conserva tutti gli header, tranne quelli della deny list |
-| `HeaderAllowList` | insieme minimo | Header conservati quando `CaptureAllHeaders` è disattivato |
-| `HeaderDenyList` | credenziali note | Header che non vengono mai conservati |
-| `MaxHeaderCount` | `64` | Numero massimo di header conservati |
-| `MaxHeaderValuesPerName` | `10` | Numero massimo di valori per lo stesso header |
-| `MaxValueLength` | `2048` | Lunghezza massima di un valore; i valori più lunghi vengono troncati |
-| `MaxTokenLength` | `16384` | Lunghezza massima di un token; quelli più lunghi vengono ignorati |
-| `PathExclusions` | vuoto | Percorsi esclusi dall'estrazione. Il confronto è per segmenti interi: `/health` non esclude `/healthcare` |
-| `CapturePath` | `true` | Registra `http.path` e `pdnd.dpop.htu`; da disattivare se il path contiene dati personali |
-| `CaptureQueryString` | `true` | Registra `http.query`; da disattivare se la query string contiene dati personali |
-| `CaptureRawTrackingEvidenceHeader`, `CaptureRawDpopHeader`, `CaptureRawSignatureHeader` | `false` | Conservano i token firmati originali; sconsigliate in produzione |
-| `CaptureRawDigestHeader` | `true` | Conserva `Digest` e `Content-Digest` originali, che non sono credenziali |
-| `Parse*`, `PromoteTracingHeaders`, `NormalizeForwardedHeaders` | `true` | Attivano le singole decodifiche, indipendenti l'una dall'altra |
-
-Le opzioni di `Pdnd.Metadata.Diagnostics` si impostano con `AddPdndDiagnostics()`:
-
-| Opzione | Predefinito | Effetto |
-| --- | --- | --- |
-| `IncludeConsumerDimensions` | `true` | Suddivide il contatore per ente fruitore, finalità e client |
-| `MaxDistinctValuesPerDimension` | `100` | Numero massimo di valori diversi per dimensione; gli altri finiscono sotto `other` |
-
 ## Compatibilità
 
 **Dalla 1.x alla 2.0.0.** Ci sono due modifiche non compatibili: `CaptureAllHeaders` ora è
@@ -402,17 +453,18 @@ un token con una struttura non ancora prevista, proponilo sostituendo i valori c
 anche, anzi soprattutto, se la libreria lo gestisce male. Per il resto vedi
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Autore e maintainer
+## Supporto e segnalazioni
+
+- **Bug e proposte:** apri una [issue](https://github.com/italia/pdnd-metadata-dotnet/issues).
+- **Vulnerabilità:** segui la [security policy](SECURITY.md), senza aprire issue pubbliche.
+- **Altre informazioni:** francesco.delre[at]protonmail.com.
+
+## Autore
 
 | [![Francesco Del Re](https://github.com/engineering87.png?size=100)](https://github.com/engineering87) |
 | ------------------------------------------------------------------------------------------------------ |
 | **Francesco Del Re** |
 | Autore e maintainer |
-
-Per qualsiasi informazione: francesco.delre[at]protonmail.com.
-
-Le vulnerabilità vanno segnalate seguendo la [security policy](SECURITY.md), non aprendo issue
-pubbliche.
 
 ## Licenza
 

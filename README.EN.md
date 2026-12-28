@@ -12,25 +12,57 @@
 </p>
 
 <p align="center">
-  <a href="https://opensource.org/licenses/MIT"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square"></a>
-  <a href="https://github.com/italia/pdnd-metadata-dotnet/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/italia/pdnd-metadata-dotnet/ci.yml?branch=main&label=CI&style=flat-square"></a>
   <a href="https://www.nuget.org/packages/Pdnd.Metadata"><img alt="NuGet" src="https://img.shields.io/nuget/v/Pdnd.Metadata?style=flat-square"></a>
   <a href="https://www.nuget.org/packages/Pdnd.Metadata"><img alt="Downloads" src="https://img.shields.io/nuget/dt/Pdnd.Metadata?style=flat-square"></a>
-  <a href="https://github.com/italia/pdnd-metadata-dotnet/issues"><img alt="Issues" src="https://img.shields.io/github/issues/italia/pdnd-metadata-dotnet?style=flat-square"></a>
+  <a href="https://github.com/italia/pdnd-metadata-dotnet/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/italia/pdnd-metadata-dotnet/ci.yml?branch=main&label=CI&style=flat-square"></a>
   <a href="https://github.com/italia/pdnd-metadata-dotnet/actions/workflows/codeql.yml"><img alt="CodeQL" src="https://img.shields.io/github/actions/workflow/status/italia/pdnd-metadata-dotnet/codeql.yml?branch=main&label=CodeQL&style=flat-square"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/italia/pdnd-metadata-dotnet"><img alt="OpenSSF Scorecard" src="https://img.shields.io/ossf-scorecard/github.com/italia/pdnd-metadata-dotnet?label=OpenSSF%20Scorecard&style=flat-square"></a>
-  <a href="README.md"><img alt="Italiano" src="https://img.shields.io/badge/lang-it-green?style=flat-square"></a>
+  <a href="https://opensource.org/licenses/MIT"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">Italiano</a> · <b>English</b>
 </p>
 
 ---
 
-A service exposing an e-service on PDND receives requests carrying a voucher, often a tracking
-evidence token, a DPoP proof, a body digest, and an integrity signature. Knowing who is calling,
-for which purpose, and how to correlate the call means reading and decoding all of those headers.
+Every request that reaches an e-service published on PDND carries a voucher and, often, a tracking
+evidence token, a DPoP proof, a body digest, and an integrity signature. Finding out who is calling
+and for which purpose, and tracing that call in the logs, means reading and decoding all of them.
 
-This library does that once, uniformly, and produces a snapshot with stable key names. The key
-vocabulary is defined in a separate specification, so that two services in the same organisation
-record the same fact under the same name.
+Pdnd.Metadata does this for you and collects the result in a snapshot with stable key names. The
+names are defined in a separate specification, so two services in the same organisation record the
+same information in the same way.
+
+## In practice
+
+```csharp
+var md = accessor.Current;
+
+md.GetFirstValue(PdndMetadataKeys.PdndVoucherConsumerId);   // "69e2865e-..." consumer organization
+md.GetFirstValue(PdndMetadataKeys.PdndVoucherPurposeId);    // "1b361d49-..." purpose
+md.GetFirstValue(PdndMetadataKeys.PdndVoucherEserviceId);   // "b8c6d7ad-..." e-service
+md.GetFirstValue(PdndMetadataKeys.CorrelationId);           // "b7c1..."
+```
+
+## Contents
+
+- [Where it sits](#where-it-sits)
+- [Boundaries](#boundaries)
+- [Packages](#packages)
+- [Usage](#usage)
+- [Configuration](#configuration)
+- [Extracted metadata](#extracted-metadata)
+- [Security](#security)
+- [Performance and robustness](#performance-and-robustness)
+- [Observability](#observability)
+- [Specification and conformance vectors](#specification-and-conformance-vectors)
+- [Compatibility](#compatibility)
+- [Regulatory references](#regulatory-references)
+- [Official PDND documentation](#official-pdnd-documentation)
+- [Contributing](#contributing)
+- [Support and reporting](#support-and-reporting)
+- [License](#license)
 
 ## Where it sits
 
@@ -44,17 +76,6 @@ record the same fact under the same name.
 The middleware runs inside the provider service, after the reverse proxy and authentication and
 before authorization. It only reads: it does not decide whether to trust the caller, and it never
 rejects a request.
-
-## In practice
-
-```csharp
-var md = accessor.Current;
-
-md.GetFirstValue(PdndMetadataKeys.PdndVoucherConsumerId);   // "69e2865e-..." consumer organization
-md.GetFirstValue(PdndMetadataKeys.PdndVoucherPurposeId);    // "1b361d49-..." purpose
-md.GetFirstValue(PdndMetadataKeys.PdndVoucherEserviceId);   // "b8c6d7ad-..." e-service
-md.GetFirstValue(PdndMetadataKeys.CorrelationId);           // "b7c1..."
-```
 
 ## Boundaries
 
@@ -95,6 +116,8 @@ dotnet add package Pdnd.Metadata.AspNetCore
 
 ## Usage
 
+### Service registration
+
 Start by registering the services. The defaults suit most cases: only the headers on the allow list
 are kept, and the list already covers tracing, correlation, `Forwarded`, and `X-Forwarded-For`. Add
 any others you need.
@@ -109,6 +132,8 @@ builder.Services.AddPdndMetadata(options =>
 });
 ```
 
+### Middleware
+
 Then add the middleware, before the endpoints. Order matters in two cases:
 
 - it must come after `UseAuthentication()`, otherwise the `claim.*` keys stay empty;
@@ -121,6 +146,8 @@ app.UseAuthentication();
 app.UsePdndMetadata();
 app.UseAuthorization();
 ```
+
+### Reading the metadata
 
 In a controller, read the metadata through the accessor:
 
@@ -155,6 +182,55 @@ app.MapGet("/resource", (PdndCallerMetadataParameter pdnd) =>
 
 `Snapshot()` returns all the metadata at once. Every call makes a full copy, so call it once and
 reuse the result.
+
+A complete application, with ready-to-send requests, is in
+[`samples/Pdnd.Metadata.SampleApi`](samples/Pdnd.Metadata.SampleApi).
+
+## Configuration
+
+Options are set with `AddPdndMetadata()`, as in the example [above](#service-registration).
+
+### Headers and paths
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `CaptureAllHeaders` | `false` | Keep every header except those on the deny list |
+| `HeaderAllowList` | minimal set | Headers kept when `CaptureAllHeaders` is off |
+| `HeaderDenyList` | known credentials | Headers that are never kept |
+| `PathExclusions` | empty | Paths excluded from extraction. Whole segments are compared: `/health` does not exclude `/healthcare` |
+
+### Limits
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `MaxHeaderCount` | `64` | Maximum number of headers kept |
+| `MaxHeaderValuesPerName` | `10` | Maximum values per header name |
+| `MaxValueLength` | `2048` | Maximum length of a value; longer values are truncated |
+| `MaxTokenLength` | `16384` | Maximum length of a token; longer tokens are ignored |
+
+### Retained data
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `CapturePath` | `true` | Store `http.path` and `pdnd.dpop.htu`; turn off if the path contains personal data |
+| `CaptureQueryString` | `true` | Store `http.query`; turn off if the query string contains personal data |
+| `CaptureRawTrackingEvidenceHeader`, `CaptureRawDpopHeader`, `CaptureRawSignatureHeader` | `false` | Keep the original signed tokens; not recommended in production |
+| `CaptureRawDigestHeader` | `true` | Keep the original `Digest` and `Content-Digest`, which are not credentials |
+
+### Decoding
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `Parse*`, `PromoteTracingHeaders`, `NormalizeForwardedHeaders` | `true` | Turn on the individual decoding steps, each independent of the others |
+
+### Diagnostics
+
+`Pdnd.Metadata.Diagnostics` options are set with `AddPdndDiagnostics()`.
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `IncludeConsumerDimensions` | `true` | Break the counter down by consumer, purpose, and client |
+| `MaxDistinctValuesPerDimension` | `100` | Maximum number of different values per dimension; the rest go under `other` |
 
 ## Extracted metadata
 
@@ -319,31 +395,6 @@ The most useful group is `adversarial`, which collects the cases that are easy t
 with four segments, Base64 characters instead of Base64Url, invalid UTF-8 sequences, and tokens with
 `alg: none`.
 
-## Configuration
-
-| Option | Default | Effect |
-| --- | --- | --- |
-| `CaptureAllHeaders` | `false` | Keep every header except those on the deny list |
-| `HeaderAllowList` | minimal set | Headers kept when `CaptureAllHeaders` is off |
-| `HeaderDenyList` | known credentials | Headers that are never kept |
-| `MaxHeaderCount` | `64` | Maximum number of headers kept |
-| `MaxHeaderValuesPerName` | `10` | Maximum values per header name |
-| `MaxValueLength` | `2048` | Maximum length of a value; longer values are truncated |
-| `MaxTokenLength` | `16384` | Maximum length of a token; longer tokens are ignored |
-| `PathExclusions` | empty | Paths excluded from extraction. Whole segments are compared: `/health` does not exclude `/healthcare` |
-| `CapturePath` | `true` | Store `http.path` and `pdnd.dpop.htu`; turn off if the path contains personal data |
-| `CaptureQueryString` | `true` | Store `http.query`; turn off if the query string contains personal data |
-| `CaptureRawTrackingEvidenceHeader`, `CaptureRawDpopHeader`, `CaptureRawSignatureHeader` | `false` | Keep the original signed tokens; not recommended in production |
-| `CaptureRawDigestHeader` | `true` | Keep the original `Digest` and `Content-Digest`, which are not credentials |
-| `Parse*`, `PromoteTracingHeaders`, `NormalizeForwardedHeaders` | `true` | Turn on the individual decoding steps, each independent of the others |
-
-`Pdnd.Metadata.Diagnostics` options are set with `AddPdndDiagnostics()`:
-
-| Option | Default | Effect |
-| --- | --- | --- |
-| `IncludeConsumerDimensions` | `true` | Break the counter down by consumer, purpose, and client |
-| `MaxDistinctValuesPerDimension` | `100` | Maximum number of different values per dimension; the rest go under `other` |
-
 ## Compatibility
 
 **From 1.x to 2.0.0.** There are two breaking changes: `CaptureAllHeaders` is now off by default, and
@@ -395,16 +446,18 @@ The most useful contribution is a new conformance vector. If a real integration 
 that is not covered yet, propose it with the values replaced by made-up ones, especially if this
 library handles it badly. See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest.
 
-## Author and maintainer
+## Support and reporting
+
+- **Bugs and proposals:** open an [issue](https://github.com/italia/pdnd-metadata-dotnet/issues).
+- **Vulnerabilities:** follow the [security policy](SECURITY.md); do not open a public issue.
+- **Anything else:** francesco.delre[at]protonmail.com.
+
+## Author
 
 | [![Francesco Del Re](https://github.com/engineering87.png?size=100)](https://github.com/engineering87) |
 | ------------------------------------------------------------------------------------------------------ |
 | **Francesco Del Re** |
 | Author & Maintainer |
-
-For any information: francesco.delre[at]protonmail.com.
-
-Report vulnerabilities through the [security policy](SECURITY.md) rather than public issues.
 
 ## License
 
