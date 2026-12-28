@@ -64,6 +64,8 @@ public static class PdndInstrumentation
         PdndMetadataKeys.PdndVoucherOrganizationId,
         PdndMetadataKeys.PdndVoucherEserviceId,
         PdndMetadataKeys.PdndVoucherDescriptorId,
+        PdndMetadataKeys.PdndVoucherInteractionId,
+        PdndMetadataKeys.PdndVoucherScope,
         PdndMetadataKeys.PdndVoucherJti,
         PdndMetadataKeys.PdndTrackingJti,
         PdndMetadataKeys.PdndSignatureKid,

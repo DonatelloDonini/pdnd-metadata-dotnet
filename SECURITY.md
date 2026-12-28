@@ -15,11 +15,13 @@ Fixes are released on the latest 2.x minor version.
 
 If you are using this library, you **must** validate PDND vouchers and tokens through your authentication/authorization layer (e.g., ASP.NET Core authentication middleware, API gateway, or PDND-specific validation logic).
 
+The snapshot can contain personal data: the request path and query string, the DPoP `htu` claim, and the audit claims of the tracking evidence. `CapturePath`, `CaptureQueryString`, and `ParsePdndTrackingEvidence` leave them out. See [Personal data in the URL](README.EN.md#personal-data-in-the-url).
+
 ## Automated Checks
 
 - **CodeQL** (`.github/workflows/codeql.yml`) analyses the shipped C# libraries under `src/`, the
   Python specification tooling, and the GitHub Actions workflows with the `security-and-quality`
-  query suite, on every push and pull request to `main` and weekly. Findings appear under
+  query suite, on every push and pull request to `main` and `develop`, and weekly. Findings appear under
   Security > Code scanning. Three quality rules that conflict with documented design decisions
   (generic `catch` for fail-soft behaviour, explicit loops instead of LINQ on per-request paths)
   are excluded in `.github/codeql/codeql-config.yml`, with the reasons; no security query is.

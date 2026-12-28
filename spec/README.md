@@ -1,6 +1,6 @@
 # PDND Metadata Extraction Specification
 
-**Version 1.2.0** · MIT · Not an official AgID or PagoPA document
+**Version 1.3.0** · MIT · Not an official AgID or PagoPA document
 
 ## What this is
 
@@ -84,7 +84,7 @@ test suite.
 
 ```
 $ cd reference/python && python3 conformance.py
-32/32 vectors passed
+34/34 vectors passed
 ```
 
 A header value is either a string or, when the vector exercises repetition, an array of strings.
@@ -153,7 +153,7 @@ blob. Keys carry claims *about* those artifacts. An implementation that stores t
 An implementation declares conformance by naming the specification version it targets and the
 result of running the corpus:
 
-> Conforms to PDND Metadata Extraction 1.2.0. Passes 32 of 32 conformance vectors.
+> Conforms to PDND Metadata Extraction 1.3.0. Passes 34 of 34 conformance vectors.
 
 There is no certification, no authority, and no badge to apply for. The claim is verifiable by
 anyone who runs the corpus, which is the only enforcement mechanism a specification of this size
@@ -164,7 +164,7 @@ Two rules make the claim meaningful:
 - **All vectors, or none.** There are no optional groups. An implementation that skips the
   `adversarial` group has skipped the part that matters.
 - **The corpus is not the test suite.** Passing every vector says the implementation agrees with
-  this specification on 32 inputs. It says nothing about the inputs nobody has written a vector
+  this specification on 34 inputs. It says nothing about the inputs nobody has written a vector
   for yet, which is why the contribution guidance below asks for vectors rather than prose.
 
 ## Versioning

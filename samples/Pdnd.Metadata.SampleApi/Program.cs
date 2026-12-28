@@ -121,6 +121,9 @@ app.MapGet("/minimal/pdnd", (PdndCallerMetadataParameter pdnd) =>
             producerId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherProducerId),
             eserviceId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherEserviceId),
             descriptorId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherDescriptorId),
+            interactionId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherInteractionId),
+            scope = md.GetFirstValue(PdndMetadataKeys.PdndVoucherScope),
+            urlCallback = md.GetFirstValue(PdndMetadataKeys.PdndVoucherUrlCallback),
             cnfJkt = md.GetFirstValue(PdndMetadataKeys.PdndVoucherCnfJkt)
         },
         trackingEvidence = new

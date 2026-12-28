@@ -22,7 +22,7 @@ from typing import Any
 
 __all__ = ["extract", "SPEC_VERSION"]
 
-SPEC_VERSION = "1.2.0"
+SPEC_VERSION = "1.3.0"
 
 MAX_TOKEN_LENGTH = 16384
 
@@ -52,6 +52,7 @@ _PAYLOAD_CLAIMS: dict[str, tuple[str, ...]] = {
         "iss", "sub", "aud", "jti", "iat", "nbf", "exp",
         "purposeId", "clientId", "client_id", "organizationId", "dnonce",
         "consumerId", "producerId", "eserviceId", "descriptorId",
+        "interactionId", "scope", "urlCallback",
     ),
     "pdnd.trackingEvidence": (
         "iss", "sub", "jti", "aud", "iat", "nbf", "exp",

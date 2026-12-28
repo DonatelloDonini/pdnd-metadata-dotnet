@@ -46,6 +46,11 @@ public static class PdndVoucherClaimsExtractor
         TokenClaims.Add(metadata, payload, "eserviceId", PdndMetadataKeys.PdndVoucherEserviceId);
         TokenClaims.Add(metadata, payload, "descriptorId", PdndMetadataKeys.PdndVoucherDescriptorId);
 
+        // Asynchronous exchanges only: the interaction, its phase, and the callback endpoint.
+        TokenClaims.Add(metadata, payload, "interactionId", PdndMetadataKeys.PdndVoucherInteractionId);
+        TokenClaims.Add(metadata, payload, "scope", PdndMetadataKeys.PdndVoucherScope);
+        TokenClaims.Add(metadata, payload, "urlCallback", PdndMetadataKeys.PdndVoucherUrlCallback);
+
         // DPoP-bound vouchers carry the thumbprint of the bound key (RFC 9449 §6.1).
         if (TokenClaims.TryGetObject(payload, "cnf", out var confirmation))
             TokenClaims.Add(metadata, confirmation, "jkt", PdndMetadataKeys.PdndVoucherCnfJkt);

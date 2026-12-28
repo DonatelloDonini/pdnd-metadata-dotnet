@@ -131,6 +131,23 @@ public sealed class PdndMetadataOptions
     }
 
     /// <summary>
+    /// Gets or sets whether the request path is stored, as <c>http.path</c> and inside the DPoP
+    /// <c>htu</c> claim.
+    /// </summary>
+    /// <remarks>
+    /// Turn it off when the path identifies a person, for example an e-service that receives the
+    /// ID ANPR as a path parameter. <see cref="PathExclusions"/> keeps working.
+    /// </remarks>
+    public bool CapturePath { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets whether the query string is stored, as <c>http.query</c> and inside the DPoP
+    /// <c>htu</c> claim, which should not carry one but is written by the caller.
+    /// </summary>
+    /// <remarks>Turn it off when query parameters carry personal data.</remarks>
+    public bool CaptureQueryString { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets whether well-known tracing headers should be promoted to canonical keys.
     /// </summary>
     public bool PromoteTracingHeaders { get; set; } = true;

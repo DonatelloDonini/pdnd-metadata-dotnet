@@ -63,8 +63,12 @@ public sealed class DefaultPdndMetadataExtractor : IPdndMetadataExtractor
             md.Add(PdndMetadataKeys.HttpScheme, context.Scheme, PdndMetadataSource.Connection);
 
         AddBounded(md, PdndMetadataKeys.HttpHost, context.Host, PdndMetadataSource.Connection, options);
-        AddBounded(md, PdndMetadataKeys.HttpPath, context.Path, PdndMetadataSource.Derived, options);
-        AddBounded(md, PdndMetadataKeys.HttpQuery, context.QueryString, PdndMetadataSource.Derived, options);
+
+        if (options.CapturePath)
+            AddBounded(md, PdndMetadataKeys.HttpPath, context.Path, PdndMetadataSource.Derived, options);
+
+        if (options.CaptureQueryString)
+            AddBounded(md, PdndMetadataKeys.HttpQuery, context.QueryString, PdndMetadataSource.Derived, options);
     }
 
     private static void AddConnection(PdndCallerMetadata md, PdndRequestContext context)
@@ -194,9 +198,24 @@ public sealed class DefaultPdndMetadataExtractor : IPdndMetadataExtractor
         if (IsDeniedSignedHeader(item.Key, options))
             return null;
 
+        if (item.Key == PdndMetadataKeys.PdndDpopHtu)
+        {
+            if (!options.CapturePath)
+                return null;
+
+            if (!options.CaptureQueryString)
+                item = WithoutQuery(item);
+        }
+
         return item.Value.Length <= options.MaxValueLength
             ? item
             : item with { Value = Truncate(item.Value, options.MaxValueLength) };
+    }
+
+    private static PdndMetadataItem WithoutQuery(PdndMetadataItem url)
+    {
+        var query = url.Value.IndexOf('?');
+        return query < 0 ? url : url with { Value = url.Value.Substring(0, query) };
     }
 
     /// <summary>

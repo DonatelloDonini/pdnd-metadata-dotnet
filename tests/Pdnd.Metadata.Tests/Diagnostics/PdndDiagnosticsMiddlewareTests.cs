@@ -114,6 +114,28 @@ public sealed class PdndDiagnosticsMiddlewareTests
     }
 
     [Fact]
+    public void Record_PromotesTheAsynchronousExchange_ButNotItsCallbackUrl()
+    {
+        var metadata = new PdndCallerMetadata();
+        metadata.Add(PdndMetadataKeys.PdndVoucherInteractionId, "interaction-1", PdndMetadataSource.Claims);
+        metadata.Add(PdndMetadataKeys.PdndVoucherScope, "get_resource", PdndMetadataSource.Claims);
+        metadata.Add(PdndMetadataKeys.PdndVoucherUrlCallback, "https://fruitore.example.it/cb", PdndMetadataSource.Claims);
+
+        var collected = new List<Activity>();
+        using var listener = CreateListener(collected);
+        ActivitySource.AddActivityListener(listener);
+
+        using var source = new ActivitySource("test");
+        using var activity = source.StartActivity("request");
+
+        PdndInstrumentation.Record(metadata);
+
+        activity!.GetTagItem(PdndMetadataKeys.PdndVoucherInteractionId).Should().Be("interaction-1");
+        activity.GetTagItem(PdndMetadataKeys.PdndVoucherScope).Should().Be("get_resource");
+        activity.GetTagItem(PdndMetadataKeys.PdndVoucherUrlCallback).Should().BeNull();
+    }
+
+    [Fact]
     public void Record_WithNullMetadata_DoesNotThrow()
     {
         var act = () => PdndInstrumentation.Record(null);

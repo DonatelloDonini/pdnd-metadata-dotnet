@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `pdnd.voucher.interactionId`, `pdnd.voucher.scope`, and `pdnd.voucher.urlCallback`, the claims of
+  the vouchers PDND issues for asynchronous exchanges. `Pdnd.Metadata.Diagnostics` promotes the
+  first two to activity tags; the metric dimensions do not change.
+- `CapturePath` and `CaptureQueryString`, both `true` as before. Turn them off when the URL carries
+  personal data, such as the ID ANPR that Annex 7 of the PDND guidelines requires as a path or
+  query parameter. They also apply to the DPoP `htu` claim, which repeats the request URL.
+
 ### Changed
 
 - Internal refactoring with no behavioural or public API change: the four token extractors share
@@ -40,8 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   free for non-commercial use only and write a `.agents/` folder into the repository.
 - `CONTRIBUTING.md` pointed at a solution path that no longer exists. It now gives working
   commands and covers `develop`, the lock files, and the API and specification checks.
-- The sample uses `Pdnd.Metadata.Diagnostics`, and its `.http` file sends PDND requests with
-  synthetic tokens instead of the template's `/weatherforecast`.
+- The sample uses `Pdnd.Metadata.Diagnostics`, and its `.http` file sends PDND requests, including
+  an asynchronous exchange, with synthetic tokens instead of the template's `/weatherforecast`.
 
 ## [2.1.0]
 

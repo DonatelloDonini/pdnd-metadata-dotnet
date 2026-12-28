@@ -30,7 +30,8 @@ PdndInstrumentation.Record(accessor.Current);
 they appear in traces once the ASP.NET Core instrumentation is enabled. No `ActivitySource` of its
 own is created. The promoted keys are a narrow set of PDND identity and integrity signals, among
 them `pdnd.voucher.consumerId`, `purposeId`, `client_id`, `eserviceId`, `descriptorId`, `jti`,
-and `pdnd.signature.kid`. Never the token itself.
+the `interactionId` and `scope` of asynchronous exchanges, and `pdnd.signature.kid`. Never the token
+itself, nor the callback URL.
 
 **Counter `pdnd.requests`.** One measurement per request, dimensioned by:
 

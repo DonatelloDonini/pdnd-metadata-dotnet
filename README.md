@@ -163,11 +163,11 @@ Le chiavi sono organizzate in modo gerarchico. Questi sono i prefissi principali
 
 | Prefisso | Origine |
 | --- | --- |
-| `http.*`, `net.*` | Metodo, schema, host, path, indirizzi, porte e catena forwarded |
+| `http.*`, `net.*` | Metodo, schema, host, path, query string, indirizzi, porte e catena forwarded |
 | `security.*` | HTTPS, mTLS (solo l'impronta del certificato), protocollo TLS e HTTP |
 | `claim.*` | Claim dell'utente autenticato, dopo `UseAuthentication()` |
 | `trace.*`, `correlation.id` | W3C Trace Context e identificativi di richiesta |
-| `pdnd.voucher.*` | Claim del voucher: `client_id`, `purposeId`, `consumerId`, `producerId`, `eserviceId`, `descriptorId`, `cnf.jkt`, `digest` |
+| `pdnd.voucher.*` | Claim del voucher: `client_id`, `purposeId`, `consumerId`, `producerId`, `eserviceId`, `descriptorId`, `cnf.jkt`, `digest`; per gli scambi asincroni anche `interactionId`, `scope`, `urlCallback` |
 | `pdnd.trackingEvidence.*` | Claim di `Agid-JWT-TrackingEvidence`, compresi i dati di audit `userID`, `userLocation`, `LoA` |
 | `pdnd.dpop.*` | Prova DPoP, compresi `htm`, `htu` e `ath` |
 | `pdnd.digest.*`, `pdnd.content_digest.*` | Digest del corpo, nel formato legacy e in quello RFC 9530 |
@@ -214,6 +214,26 @@ richiesta prosegue. Un errore di parsing non porta mai al rifiuto della richiest
 Gli header `Forwarded` e `X-Forwarded-For` sono affidabili solo se impostati da un reverse proxy o
 da un gateway fidato. Su una rete aperta il chiamante può impostarli a piacere, quindi non vanno
 usati per identificarlo.
+
+### Dati personali nell'indirizzo
+
+Path e query string vengono registrati in `http.path` e `http.query`, e il claim `htu` della prova
+DPoP ripete l'URL della richiesta. L'[Allegato 7 delle Linee guida PDND](https://www.agid.gov.it/sites/agid/files/2026-11/Linee_guida_PDND_v2_allegato_7.pdf)
+prevede che gli e-service di PA e gestori di servizi pubblici sulle persone iscritte in ANPR o AIRE
+ricevano l'ID ANPR proprio nel path o nella query. Se il tuo servizio rientra in questo caso, o se l'URL contiene altri dati personali,
+puoi escluderli:
+
+```csharp
+builder.Services.AddPdndMetadata(o =>
+{
+    o.CapturePath = false;        // http.path e pdnd.dpop.htu
+    o.CaptureQueryString = false; // http.query
+});
+```
+
+Le due opzioni riguardano solo lo snapshot: i log e le tracce di ASP.NET Core registrano l'URL per
+conto proprio e vanno configurati a parte. Contengono dati personali anche i claim di audit
+`pdnd.trackingEvidence.userID` e `userLocation`.
 
 ## Prestazioni e robustezza
 
@@ -319,6 +339,8 @@ sostituirebbe senza segnalarlo e token con `alg: none`.
 | `MaxValueLength` | `2048` | Lunghezza massima di un valore; oltre, il valore viene troncato |
 | `MaxTokenLength` | `16384` | Lunghezza massima di un token da decodificare |
 | `PathExclusions` | vuoto | Path esclusi dall'estrazione, confrontati per segmento: `/health` non esclude `/healthcare` |
+| `CapturePath` | `true` | Registra il path in `http.path` e l'URL in `pdnd.dpop.htu`; da disattivare se contiene dati personali |
+| `CaptureQueryString` | `true` | Registra la query string in `http.query`; da disattivare se contiene dati personali |
 | `CaptureRawTrackingEvidenceHeader`, `CaptureRawDpopHeader`, `CaptureRawSignatureHeader` | `false` | Conserva i token firmati originali; sconsigliato in produzione |
 | `CaptureRawDigestHeader` | `true` | Conserva `Digest` e `Content-Digest` originali, che non sono credenziali |
 | `Parse*`, `PromoteTracingHeaders`, `NormalizeForwardedHeaders` | `true` | Ogni decodifica si può disattivare singolarmente, senza effetti sulle altre |
@@ -348,8 +370,10 @@ dashboard che la utilizzano vanno aggiornate. I dettagli sono nel [changelog](CH
 - [Approfondimento su DPoP](https://developer.pagopa.it/pdnd-interoperabilita/guides/manuale-operativo-pdnd-interoperabilita/riferimenti-tecnici/utilizzare-i-voucher/approfondimento-su-dpop)
 - [Verificare un voucher DPoP (erogatore)](https://developer.pagopa.it/it/pdnd-interoperabilita/guides/manuale-operativo-pdnd-interoperabilita/v1.0/tutorial/tutorial-per-lerogatore/come-verificare-la-validita-di-un-voucher-dpop)
 - [Voucher con informazioni aggiuntive (AUDIT_REST_02)](https://developer.pagopa.it/it/pdnd-interoperabilita/guides/manuale-operativo-pdnd-interoperabilita/v1.0/tutorial/tutorial-per-il-fruitore/come-richiedere-un-voucher-bearer-per-le-api-di-un-erogatore-con-informazioni-aggiuntive)
+- [Scambi di dati asincroni](https://developer.pagopa.it/pdnd-interoperabilita/guides/manuale-operativo-pdnd-interoperabilita/v1.0/riferimenti-tecnici/e-service/scambi-di-dati-asincroni)
 - [Manuale operativo tracing](https://developer.pagopa.it/pdnd-interoperabilita/guides/manuale-operativo-tracing)
 - [Linee Guida AgID sull'interoperabilità tecnica](https://www.agid.gov.it/it/argomenti/interoperabilita)
+- [Linee Guida PDND, Allegato 7: regole di popolamento e di scambio dati](https://www.agid.gov.it/sites/agid/files/2026-11/Linee_guida_PDND_v2_allegato_7.pdf)
 
 ## Contribuire
 
