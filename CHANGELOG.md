@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Infrastructure
 
+- `publiccode.yml` follows version 0.8 of the standard. It was not valid: it used unknown
+  `organisation` keys and an unknown audience scope. CI now checks it with the official validator.
 - `.gitattributes` enforces LF line endings, every C# file follows `.editorconfig`, and CI
   verifies it with `dotnet format --verify-no-changes`.
 - Source headers name the licence file `LICENSE`, as it is actually called.
