@@ -141,8 +141,10 @@ which one it is.
 **Multi-valued keys are joined with a comma and a single space.** When a claim carries several
 values, the canonical form is `first, second`. Not `first,second`.
 
-**A repeated header uses its first value.** HTTP permits a header to appear more than once. The
-first occurrence wins and the rest are ignored.
+**A repeated token or digest header uses its first value.** HTTP permits a header to appear more than
+once. For the headers that carry a token or a digest, the first occurrence wins and the rest are
+ignored. `Forwarded` and `X-Forwarded-For` are the exception: every value counts, because each proxy
+may append its own header line.
 
 **Credentials are never keys.** No canonical key ever carries a voucher, a proof, or a signed
 blob. Keys carry claims *about* those artifacts. An implementation that stores the raw
