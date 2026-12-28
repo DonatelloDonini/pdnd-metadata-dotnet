@@ -355,6 +355,21 @@ not contain. Dashboards that use the old name must be updated.
 
 Details are in the [changelog](CHANGELOG.md).
 
+## Regulatory references
+
+The library reflects the rules and specifications in force on **28 December 2026**, the date of the
+last review.
+
+| Reference | Version considered | What it affects in the library |
+| --- | --- | --- |
+| [Technical interoperability guidelines, security patterns](https://www.agid.gov.it/sites/agid/files/2024-07/Linee_guida_interoperabilit%C3%A0PA_All2_Pattern_sicurezza.pdf) | 1.1, AgID Determination 128 of 23 May 2023 | `Agid-JWT-Signature`, `Digest`, and tracking evidence (`INTEGRITY_REST_01/02`, `AUDIT_REST_01/02`) |
+| [PDND infrastructure guidelines](https://www.agid.gov.it/sites/agid/files/2025-06/Linee_guida_Infrastruttura_Interoperabilit%C3%A0_PDND_v2_maggio_2025.pdf) | 2.0, AgID Determination 98 of 19 June 2025 | Vouchers and asynchronous exchanges with callback |
+| [PDND guidelines, Annex 7](https://www.agid.gov.it/sites/agid/files/2026-11/Linee_guida_PDND_v2_allegato_7.pdf) | AgID Determination 176 of 23 November 2026 | ID ANPR in the URL: `CapturePath` and `CaptureQueryString` options |
+| [PDND Interoperability](https://developer.pagopa.it/pdnd-interoperabilita/guides/manuale-operativo-pdnd-interoperabilita/v1.0/altre-informazioni/changelog/changelog-2026) | 2.25.0 of 2 December 2026 | Claims of Bearer, DPoP, and asynchronous exchange vouchers |
+
+The table only states which versions were reviewed: using the library does not in itself make a
+service compliant. If you notice an update that is not covered yet, please open an issue.
+
 ## Official PDND documentation
 
 - [PDND Interoperability guides](https://developer.pagopa.it/pdnd-interoperabilita/guides)
@@ -365,7 +380,6 @@ Details are in the [changelog](CHANGELOG.md).
 - [Asynchronous data exchanges](https://developer.pagopa.it/pdnd-interoperabilita/guides/manuale-operativo-pdnd-interoperabilita/v1.0/riferimenti-tecnici/e-service/scambi-di-dati-asincroni)
 - [Tracing operating manual](https://developer.pagopa.it/pdnd-interoperabilita/guides/manuale-operativo-tracing)
 - [AgID technical interoperability guidelines](https://www.agid.gov.it/it/argomenti/interoperabilita)
-- [PDND guidelines, Annex 7: population and data exchange rules](https://www.agid.gov.it/sites/agid/files/2026-11/Linee_guida_PDND_v2_allegato_7.pdf)
 
 ## Contributing
 
