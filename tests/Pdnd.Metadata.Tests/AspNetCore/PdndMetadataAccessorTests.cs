@@ -1,6 +1,6 @@
 // (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
 // This code is licensed under MIT license (see LICENSE.txt for details)
-using FluentAssertions;
+using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using Pdnd.Metadata.AspNetCore.Access;
 using Pdnd.Metadata.AspNetCore.Constants;

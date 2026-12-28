@@ -2,7 +2,7 @@
 // This code is licensed under MIT license (see LICENSE.txt for details)
 using System.Net;
 using System.Security.Claims;
-using FluentAssertions;
+using AwesomeAssertions;
 using Pdnd.Metadata.Extraction;
 using Pdnd.Metadata.Extraction.Pdnd;
 using Pdnd.Metadata.Options;

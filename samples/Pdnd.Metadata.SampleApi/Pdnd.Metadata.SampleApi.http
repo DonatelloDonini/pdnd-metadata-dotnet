@@ -1,6 +1,41 @@
-@Pdnd.Metadata.SampleApi_HostAddress = http://localhost:5041
+# Requests for the sample API. Start it with:
+#   dotnet run --project samples/Pdnd.Metadata.SampleApi --launch-profile http
+#
+# Every token below is synthetic and comes from spec/vectors/vectors.json. The signatures are
+# not valid, and nothing here notices: the library decodes tokens, it never verifies them.
 
-GET {{Pdnd.Metadata.SampleApi_HostAddress}}/weatherforecast/
-Accept: application/json
+@host = http://localhost:5041
+@dpopVoucher = eyJ0eXAiOiJhdCtqd3QiLCJhbGciOiJSUzI1NiIsInVzZSI6InNpZyIsImtpZCI6ImtpZC1wZG5kLTAwMSJ9.eyJpc3MiOiJpbnRlcm9wLnBhZ29wYS5pdCIsIm5iZiI6MTc0NzQwODUzNywiaWF0IjoxNzQ3NDA4NTM3LCJleHAiOjE3NDc0MDk1MzcsImp0aSI6IjEyMjk3YWMxLWMxOTItNDU3My04MzUwLTIwN2E0MjEzZTVhYyIsImF1ZCI6Imh0dHBzOi8vZXNlcnZpY2UucGEuaXQvYXBpL3YxIiwic3ViIjoiOWIzNjFkNDktMzNmNC00ZjFlLWE4OGItNGUxMjY2MWYyMzA5IiwiY2xpZW50X2lkIjoiOWIzNjFkNDktMzNmNC00ZjFlLWE4OGItNGUxMjY2MWYyMzA5IiwicHVycG9zZUlkIjoiMWIzNjFkNDktMzNmNC00ZjFlLWE4OGItNGUxMjY2MWYyMzAwIiwicHJvZHVjZXJJZCI6IjBlOWUyZGFiLTJlOTMtNGYyNC1iYTU5LTM4ZDlmMTExOThjYSIsImNvbnN1bWVySWQiOiI2OWUyODY1ZS02NWFiLTRlNDgtYTYzOC0yMDM3YTllZTJlZTciLCJlc2VydmljZUlkIjoiYjhjNmQ3YWQtOTNmYy00ZWFmLTkwMTgtM2NkOGJmOTgxNjNmIiwiZGVzY3JpcHRvcklkIjoiOTUyNWE1NGItOTE1Ny00YjQ2LTg5NzYtZWM2NmYyMGI3ZDdlIiwiY25mIjp7ImprdCI6Ikw1VFA2eDZ2ZWQzcF9qbUlBdENpSE1jTkplUnJHV0F1c05uUWtUVHJuTFkifSwiZGlnZXN0Ijp7ImFsZyI6IlNIQTI1NiIsInZhbHVlIjoiNWRiMjYyMDFiNjg0NzYxZDJiOTcwMzI5YWI4NTk2NzczMTY0YmExYjQzYjE1NTk5ODBlMjAwNDU5NDFiODA2NSJ9fQ.c2lnbmF0dXJl
+@dpopProof = eyJhbGciOiJFUzI1NiIsInR5cCI6ImRwb3Arand0In0.eyJodG0iOiJQT1NUIiwiaHR1IjoiaHR0cHM6Ly9lcm9nYXRvcmUuZXhhbXBsZS5pdC92MS9yZXNvdXJjZSIsImp0aSI6ImRwb3AtanRpLTAwMSIsImlhdCI6MTc1MDAwMDAwMCwiYXRoIjoiZlVIeU8ycjJaM0RaNTNFc05yV0JiMHhXWG9hTnk1OUlpS0NBcWtzbVFFbyIsIm5vbmNlIjoic3J2LW5vbmNlLTAwMSJ9.c2lnbmF0dXJl
+@trackingEvidence = eyJhbGciOiJSUzI1NiIsImtpZCI6ImtpZC1mcnVpdG9yZS0wMDEiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJjbGllbnQtMDAxIiwiYXVkIjoiaHR0cHM6Ly9lc2VydmljZS5wYS5pdC9hcGkvdjEiLCJwdXJwb3NlSWQiOiIxYjM2MWQ0OS0zM2Y0LTRmMWUtYTg4Yi00ZTEyNjYxZjIzMDAiLCJkbm9uY2UiOiI2MjU1NDI5Mjg2MTY0IiwianRpIjoidGUtMDAxIiwiaWF0IjoxNzQ3NDA4NTM3LCJleHAiOjE3NDc0MDg4MzcsInVzZXJJRCI6InVzZXItMDAxIiwidXNlckxvY2F0aW9uIjoicG9zdGF6aW9uZS0wNDIiLCJMb0EiOiJTUElEX0wyIn0.c2lnbmF0dXJl
+@signature = eyJhbGciOiJSUzI1NiIsImtpZCI6InNpZy1raWQtMDAxIn0.eyJpc3MiOiJmcnVpdG9yZSIsImF1ZCI6ImVyb2dhdG9yZS5leGFtcGxlLml0IiwiaWF0IjoxNzUwMDAwMDAwLCJleHAiOjE3NTAwMDAzMDAsInNpZ25lZF9oZWFkZXJzIjpbeyJkaWdlc3QiOiJTSEEtMjU2PVJCTnZvMVd6WjRvUlJxMFc5K2hrbnBUN1Q4SWY1MzZERU1CZzloeXEvNG89In0seyJjb250ZW50LXR5cGUiOiJhcHBsaWNhdGlvbi9qc29uIn1dfQ.c2lnbmF0dXJl
 
-###
+### DPoP-bound voucher with proof, tracking evidence, signature and digest
+GET {{host}}/minimal/pdnd
+Authorization: DPoP {{dpopVoucher}}
+DPoP: {{dpopProof}}
+Agid-JWT-TrackingEvidence: {{trackingEvidence}}
+Agid-JWT-Signature: {{signature}}
+Digest: SHA-256=47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=
+
+### The same voucher under the Bearer scheme, read in a controller, with correlation headers
+GET {{host}}/controller/metadata/flat
+Authorization: Bearer {{dpopVoucher}}
+X-Correlation-Id: demo-0001
+X-Forwarded-For: 203.0.113.10, 198.51.100.7
+traceparent: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+
+### Tags written by Pdnd.Metadata.Diagnostics on the request activity
+GET {{host}}/minimal/activity
+Authorization: Bearer {{dpopVoucher}}
+
+### No raw token is ever stored: "ok" must be true
+GET {{host}}/minimal/sanity
+Authorization: DPoP {{dpopVoucher}}
+DPoP: {{dpopProof}}
+Agid-JWT-TrackingEvidence: {{trackingEvidence}}
+Agid-JWT-Signature: {{signature}}
+
+### Malformed token: the request still succeeds, without voucher claims
+GET {{host}}/minimal/pdnd
+Authorization: Bearer not-a-token

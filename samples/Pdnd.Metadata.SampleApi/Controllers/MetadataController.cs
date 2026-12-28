@@ -54,7 +54,10 @@ public sealed class MetadataController : ControllerBase
             pdndVoucherIss = md.GetFirstValue(PdndMetadataKeys.PdndVoucherIss),
             pdndVoucherSub = md.GetFirstValue(PdndMetadataKeys.PdndVoucherSub),
             pdndPurposeId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherPurposeId),
-            pdndClientId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherClientId),
+            pdndConsumerId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherConsumerId),
+            pdndEserviceId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherEserviceId),
+            pdndClientId = md.GetFirstValue(PdndMetadataKeys.PdndVoucherClientIdUnderscore)
+                           ?? md.GetFirstValue(PdndMetadataKeys.PdndVoucherClientId),
 
             // Tracking evidence (best-effort decoded)
             pdndTrackingAlg = md.GetFirstValue(PdndMetadataKeys.PdndTrackingAlg),

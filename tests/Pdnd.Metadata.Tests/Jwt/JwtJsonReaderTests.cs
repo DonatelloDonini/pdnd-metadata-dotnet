@@ -1,7 +1,7 @@
 ﻿// (c) 2026 Francesco Del Re <francesco.delre.87@gmail.com>
 // This code is licensed under MIT license (see LICENSE.txt for details)
 using System.Text.Json;
-using FluentAssertions;
+using AwesomeAssertions;
 using Pdnd.Metadata.Extraction.Jwt;
 
 namespace Pdnd.Metadata.Tests.Jwt;

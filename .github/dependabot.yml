@@ -32,7 +32,7 @@ updates:
         patterns:
           - "Microsoft.NET.Test.Sdk"
           - "xunit*"
-          - "FluentAssertions"
+          - "AwesomeAssertions"
       build-and-sample:
         patterns: ["*"]
     ignore:
