@@ -1,6 +1,6 @@
 {
   "$schema": "./vectors.schema.json",
-  "specVersion": "1.3.0",
+  "specVersion": "1.4.0",
   "description": "Conformance vectors for PDND request metadata extraction. Each vector pairs a set of inbound HTTP headers with the canonical metadata keys an implementation is expected to produce. Keys listed under __absent__ must not be produced.",
   "license": "MIT",
   "source": "https://github.com/italia/pdnd-metadata-dotnet",
@@ -273,6 +273,21 @@
         ]
       },
       "notes": "The audit claim set is agreed between fruitore and erogatore; an absent claim produces no key."
+    },
+    {
+      "id": "tracking-004",
+      "group": "tracking-evidence",
+      "description": "A blank Agid-JWT-TrackingEvidence counts as absent, so the hyphenated header is read.",
+      "request": {
+        "headers": {
+          "Agid-JWT-TrackingEvidence": " ",
+          "Agid-JWT-Tracking-Evidence": "eyJhbGciOiJSUzI1NiIsImtpZCI6InRlLWtpZCJ9.eyJqdGkiOiJ0ZS1qdGktMDA0In0.c2lnbmF0dXJl"
+        }
+      },
+      "expect": {
+        "pdnd.trackingEvidence.kid": "te-kid",
+        "pdnd.trackingEvidence.jti": "te-jti-004"
+      }
     },
     {
       "id": "adversarial-001",

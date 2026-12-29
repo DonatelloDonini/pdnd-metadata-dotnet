@@ -1,6 +1,6 @@
 # PDND Metadata Schema – Canonical Keys Reference
 
-> **Version**: 1.3.0  
+> **Version**: 1.4.0  
 > **Library**: `Pdnd.Metadata` / `Pdnd.Metadata.AspNetCore`  
 > **Target**: .NET 8+ / .NET 10+ (multi-target)  
 > **Approach**: Best-effort, fail-soft, no signature validation

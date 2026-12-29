@@ -38,10 +38,7 @@ metadata. No public API is removed or changed, and the defaults stay the same.
 
 ### Infrastructure
 
-<<<<<<< HEAD
 - Packages are published with NuGet Trusted Publishing, so the repository stores no API key.
-=======
->>>>>>> origin/main
 - `publiccode.yml` follows version 0.8 of the standard. It was not valid: it used unknown
   `organisation` keys and an unknown audience scope. CI now checks it with the official validator.
 - `.gitattributes` enforces LF line endings, every C# file follows `.editorconfig`, and CI

@@ -287,15 +287,15 @@ def conformance(c: dict) -> str:
 
     s.append(eyebrow(336, 48, "the contract", c, col="accent"))
     s.append(panel(336, 64, 288, 88, c, "accentFill", "accentLine"))
-    s.append(title(480, 92, "Specification 1.2.0", c, col="accent"))
-    s.append(caption(480, 116, "canonical vocabulary · 34 vectors", c, col="accent", size=10))
+    s.append(title(480, 92, "Specification 1.4.0", c, col="accent"))
+    s.append(caption(480, 116, "canonical vocabulary · 35 vectors", c, col="accent", size=10))
 
     for x in (152, 480, 808):
         s.append(flow(480, 160, x, 208, c))
 
     impls = [
-        (72, "Pdnd.Metadata", "C# .NET", "32 / 32", True),
-        (400, "reference", "Python", "32 / 32", True),
+        (72, "Pdnd.Metadata", "C# .NET", "35 / 35", True),
+        (400, "reference", "Python", "35 / 35", True),
         (728, "your implementation", "any language", "run the corpus", False),
     ]
     for x, name, lang, result, ok in impls:
