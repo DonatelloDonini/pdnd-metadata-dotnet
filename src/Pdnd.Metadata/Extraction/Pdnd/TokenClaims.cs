@@ -25,8 +25,8 @@ internal static class TokenClaims
     {
         try
         {
-            using var header = JsonDocument.Parse(token.HeaderJson);
-            using var payload = JsonDocument.Parse(token.PayloadJson);
+            using var header = JsonDocument.Parse(UnpairedSurrogates.Blank(token.HeaderJson));
+            using var payload = JsonDocument.Parse(UnpairedSurrogates.Blank(token.PayloadJson));
 
             if (header.RootElement.ValueKind != JsonValueKind.Object ||
                 payload.RootElement.ValueKind != JsonValueKind.Object)

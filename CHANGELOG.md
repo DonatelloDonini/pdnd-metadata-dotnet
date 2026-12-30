@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A token string with an unpaired surrogate escape, such as `"\ud800"`, no longer hides the claims
+  read after it. It is valid JSON but cannot be read as a .NET string, so extraction stopped there
+  and later keys, such as `pdnd.voucher.purposeId`, were missing. Now only that claim is left out.
+
 ## [2.2.0]
 
 Adds the claims of PDND asynchronous exchanges and the options that leave the URL out of the
